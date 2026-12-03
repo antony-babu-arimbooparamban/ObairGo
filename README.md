@@ -25,6 +25,11 @@ Job hunting means rewriting the same resume over and over, guessing which keywor
 
 ## Roadmap
 
+### Phase 0: Design
+- [x] Design system: color and size tokens, type scale, icons, components
+- [x] Figma screens for Phase 1 and Phase 2 ([see the design](docs/DESIGN.md))
+- [ ] Design review and sign-off
+
 ### Phase 1: AI profile
 - [ ] Connect ChatGPT and/or Claude with your own API key (required)
 - [ ] Upload a resume (PDF/DOCX) and parse it into profile fields
@@ -56,6 +61,7 @@ The app framework is being finalized during the design phase.
 ## Project docs
 
 - [Product requirements](docs/REQUIREMENTS.md)
+- [Product design](docs/DESIGN.md): 12 screens and the design system, designed in Figma before any code
 
 ## Contributing
 
