@@ -1,0 +1,260 @@
+# ObairGo — Project Context (read this first)
+
+> **What this file is.** The single, self-contained handoff for ObairGo. Anyone (a person, Claude on another account, ChatGPT, any AI assistant) should be able to read **only this file** and continue the work. It is also the project's backup.
+>
+> **Rule:** update this file after every meaningful change (a decision, an answer from the owner, a design or code milestone) and commit it with that change.
+
+**Last updated:** 2026-12-03
+
+---
+
+## 0. Snapshot
+
+| | |
+| --- | --- |
+| **Stage** | Design (Figma). No application code yet, on purpose. |
+| **Working on** | Redesign v0.2 after the owner's review of v0.1. Components are done; the Home page is half built. **Paused** to gather answers to the open questions (section 10) before building more. |
+| **Next** | Get the owner's answers → record them here → finish Home, Onboarding, Dashboard, Jobs, Applications, Connectors, Profile in Figma → design review → only then start development. |
+| **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, not pushed anywhere yet) |
+| **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
+
+---
+
+## 1. Product in one paragraph
+
+ObairGo (*obair* = "work") is an **open-source, AI-driven job portal**. The user connects **their own** ChatGPT (OpenAI) or Claude (Anthropic) API key, uploads a resume once, and ObairGo turns it into a structured profile. For every job they add (by link, by search, or by hand), ObairGo extracts ATS keywords, shows a **match %** against the resume, ranks the **missing keywords**, and generates an **ATS-friendly resume** and a **cover letter** for that job. Everything about one job (match, files, recruiter email, status) lives together. Jobs can also be found through **Apify** (via MCP).
+
+---
+
+## 2. Requirements (from the owner)
+
+### Phase 1 — AI profile
+1. **Connect AI (mandatory, the main feature).** Fields to connect ChatGPT/OpenAI and Claude/Anthropic with an API key or token, with links to where each key is created. Nothing AI-powered runs until one is connected.
+2. **Upload resume → parse → fill the profile fields** (contact, headline, summary, skills, experience, education, projects, certifications, languages, links).
+3. **AI fills the fields the parser missed**, using purpose-built prompts. Each field shows where its value came from: *from resume*, *AI-filled*, or *needs you*.
+
+### Phase 2 — Job match and apply
+1. Paste a **job link** → fetch the post → extract title, company, location, description, requirements, and the **recruiter email** if present.
+2. Extract **ATS keywords**, rank them, show **match %**, **missing keywords ranked**, and a **target %**.
+3. Buttons: **Generate ATS resume** for this job and generate a **"JD coding"** document (assumed to be a **cover letter**; not yet confirmed, see §10).
+4. Show the recruiter email when one is found.
+5. Keep everything per job together, browsable one by one.
+6. **Job search through Apify MCP.**
+
+### Non-functional
+- **Simple stack:** plain JavaScript. **No Supabase, no Postgres.** **Local MongoDB**, with documents shaped for fast reads.
+- **Framework:** owner said "Nest.js" — could mean **Next.js** or **NestJS** (unconfirmed, §10).
+- **Open source on GitHub:** well documented, an attractive and passionate repo, **every change committed**.
+
+Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+
+---
+
+## 3. How the owner wants us to work (rules)
+
+1. **Gather information and ask first, build second.** Collect everything, ask the open questions, record answers here, then build. (Owner's feedback, 2026-12-03.)
+2. **Figma first.** Design → discuss → develop. No code until the design is reviewed.
+3. **Commit every change** to git with a clear message. **Do not push or create a public GitHub repo** without the owner's explicit OK.
+4. **Talk to the owner in Malayalam** (they mix in English terms). Repo docs are in English.
+5. **Keep this file current** (see the rule at the top).
+6. Use **fictional** company names and `.example` emails in designs; never real people's data.
+
+---
+
+## 4. Design preferences (owner's review of v0.1, 2026-12-03)
+
+- **Background always pure white `#FFFFFF`.** They disliked the warm off-white palette of v0.1.
+- **Keep the primary green, but use gradients as much as possible** (buttons, highlights, banners, rings).
+- **No dark/black surfaces** (they disliked the dark sidebar and dark hero card).
+- **Navigation:** top bar with **Dashboard · Jobs · Applications · Connectors**. **Profile is only an avatar icon** in the nav. No "Add job link" nav section. No "Claude connected" status widget.
+- **New logo** (they disliked the v0.1 "O + arrow" mark, which they called the "orbit" logo).
+- **Jobs:** every job is its own **inner tab** in a history list, a **small dashboard** of searched jobs on top, a **+ button** to add a job (link, search or manual). Selecting a job shows **everything for it in one view**: job dashboard, applied status, generated resume and letter ("creatives"), job profile/JD, resume match. **Minimum clicks, minimal inner navigation.**
+- **Applications:** a library of all created resumes and letters (they also appear inside each job).
+- **Dashboard:** stats such as how many applied, responses, etc.
+- **Connectors:** they liked it. All tokens/keys go here: AI providers (more token options), **MCP servers with an easy connect + search**, MongoDB.
+- **Themes:** an option to set the theme.
+- **Home page:** a public landing page explaining what ObairGo does, with images.
+- **Figma structure: ONE page only.** No Cover / Foundations / Phase 1 / Phase 2 pages. Sections and many layouts on that one page are fine.
+
+---
+
+## 5. Product decisions so far
+
+| # | Decision | Why |
+| --- | --- | --- |
+| D1 | **API keys, not account login**, for ChatGPT/Claude | Chat accounts can't be connected to other apps; API keys can. Link to the key page for each provider. |
+| D2 | **Honest tailoring:** missing keywords have a **"Have it"** checkbox; only ticked keywords go into the tailored resume | The AI must never invent experience. |
+| D3 | **No auto-sending email.** ObairGo opens the user's own mail app with recruiter email, subject and attachments filled | Safer; user stays in control. |
+| D4 | **Local first:** keys stored encrypted in local MongoDB; **one document per job/application** (job, match, resume, letter together) so one read loads a whole job; exportable to `~/ObairGo/applications/<job>/` | Fast reads, easy backup. |
+| D5 | **Color meaning:** green = brand / matched / success; violet = anything AI-generated; blue = came from the resume; amber = needs the user; red = missing | Users can see at a glance where data came from. |
+
+---
+
+## 6. Information architecture (v0.2, in progress)
+
+**Website (public)**
+- **Home** — nav (How it works, Features, Connectors, Open source, GitHub, Get started) · hero with gradient glow + product-shot collage · works-with strip (OpenAI, Anthropic, Apify, MongoDB) · how it works (4 steps) · feature bento · connectors band · open-source call to action · footer.
+
+**Onboarding** (first run)
+1. **Connect AI** — OpenAI and/or Anthropic key, model, test connection. Required.
+2. **Upload resume** — PDF/DOCX, live parse progress (text → sections → fields → AI fill), then into Profile review.
+
+**App** (top nav: Dashboard · Jobs · Applications · Connectors · theme toggle · avatar)
+- **Dashboard** — stat cards (applied, saved, resumes created, average match, responses) · gradient "add a job" banner · pipeline/funnel · applications over time · top missing skills · recent jobs.
+- **Jobs** — top: mini dashboard of searched jobs + **+ Add job**. Left: **job tabs** (history list, one per job). Right: **one scrolling view** for the selected job: header + applied status · match ring (current vs target) · resume match keywords with "Have it" · creatives (ATS resume + cover letter cards, generate buttons) · job profile/JD with keyword highlights · recruiter email · activity.
+- **+ Add job** (modal) — tabs: **Paste link** · **Search (Apify MCP)** · **Enter manually**; results go straight into a new job tab.
+- **Applications** — library of every generated resume and letter (thumbnails, job, match, status, filters).
+- **Connectors** — **AI providers** (OpenAI, Anthropic; key, model, default, token usage and monthly limit, add key) · **MCP servers** (Apify MCP connected; URL/token; "try a search"; add MCP server) · **Database** (local MongoDB URI, test).
+- **Profile** (from the avatar) — profile fields with source badges · resume file · **Appearance** (theme).
+
+---
+
+## 7. Design system (Figma)
+
+**Type:** Bricolage Grotesque (display, headings) · Geist (UI, body) · Geist Mono (keywords, data, paths).
+
+| Text style | Spec |
+| --- | --- |
+| Display/XL | Bricolage Bold 56 |
+| Display/L | Bricolage Bold 40 |
+| Heading/H1 | Bricolage SemiBold 28 |
+| Heading/H2 | Bricolage SemiBold 20 |
+| Heading/H3 | Geist SemiBold 16 |
+| Body/Large | Geist Regular 18 / 28 |
+| Body/Default | Geist Regular 14 |
+| Body/Strong | Geist Medium 14 |
+| Body/Small | Geist Regular 13 |
+| Label/Default | Geist Medium 13 |
+| Label/Small | Geist Medium 12 |
+| Caption | Geist Regular 12 |
+| Overline | Geist Mono Medium 11, uppercase |
+| Mono/Default | Geist Mono Medium 13 |
+
+**Color variables** (collection "ObairGo Color", mode Light):
+
+| Token | Hex | Token | Hex |
+| --- | --- | --- | --- |
+| bg/canvas | #FFFFFF | brand/default | #0E7C5A |
+| bg/surface | #FFFFFF | brand/strong | #0A5D44 |
+| bg/subtle | #F7FAF8 | brand/soft | #E5F6EE |
+| bg/muted | #F3F5F7 | brand/on-dark | #3FD39A |
+| bg/inverse | #101318 | ai/default | #6A4DE8 |
+| bg/inverse-raised | #1D2129 | ai/soft | #ECE8FE |
+| border/default | #E6E9EE | source/resume | #2563EB |
+| border/strong | #D4D8DF | source/resume-soft | #E4ECFD |
+| text/primary | #101318 | warning/default | #A86400 |
+| text/secondary | #576070 | warning/soft | #FCEFD6 |
+| text/tertiary | #8A919D | danger/default | #C93B3B |
+| text/inverse | #FFFFFF | danger/soft | #FBE5E5 |
+| text/inverse-muted | #A5A7AF | | |
+
+(`bg/inverse*` are kept only for a future dark theme; the light UI does not use dark surfaces.)
+
+**Gradient paint styles:** Gradient/Brand (#0A6247 → #13A36F, horizontal) · Gradient/Brand Soft (#E6F7EF → #E8F2FB) · Gradient/AI (#5B3FD9 → #A35BF0) · Gradient/AI Soft · Gradient/Hero (diagonal #0A6247 → #11996A → #36C6A4) · Gradient/Ring · Gradient/Glow (radial) · Gradient/Glow AI (radial).
+
+**Size variables** (collection "ObairGo Size"): space/2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48 · radius/sm 8, md 12, lg 16, xl 24, full.
+
+**Icons (50, 24px stroke):** home, user, briefcase, search, folder, settings, sparkles, link, upload, file, check, mail, key, arrowRight, download, plus, external, alert, x, chevronDown, loader, eye, copy, target, mapPin, shield, database, pencil, clock, globe, grid, plug, sun, moon, trendingUp, send, layers, bell, filter, chevronRight, more, calendar, code, lock, zap, star, palette, trash, server, history.
+
+**Components:**
+
+| Component | Variants / props | Notes |
+| --- | --- | --- |
+| Logo | Light, Dark | v0.2 mark: gradient squircle with a **check that turns into an arrow** ("matched, then go"); wordmark "Obair" + gradient "Go". |
+| Button | Primary, Secondary, Ghost, AI · Label, Show icon, Icon | Pill. Primary = brand gradient + soft glow; AI = violet gradient (anything that uses the AI key). |
+| Top Nav | — | Logo, 4 nav items, light/dark toggle, avatar with gradient ring. |
+| Nav Item | Default, Active · Label, Icon | Light pill; Active = soft brand gradient. |
+| Job Tab | Default, Active · Role, Company, Initial, Status, Time, Match | One job in the Jobs history list, with a match ring. |
+| Stat Card | Value, Label, Delta, Icon | Dashboard metric with trend pill. |
+| Document Card | ATS resume, Cover letter · Job, Version | Thumbnail of a generated file + download/more. |
+| Provider Card | Connected, Not connected · Name, Vendor, Initial, Model | AI key card with gradient tile, model, default toggle, **token usage meter**. |
+| Form Field | Resume, AI, Needs you · Label, Value | Profile input with source badge. |
+| Source Badge | Resume, AI, Needs you | |
+| Keyword Chip | Matched, Missing, Added · Keyword | |
+| Job Result Row | Role, Initial | Apify search result. |
+
+---
+
+## 8. Figma file — technical map (for continuing with the Figma MCP)
+
+- **File:** `HJJKUUIRrCk6Wpf1u6iXbo` — "ObairGo — Product Design", in the owner's Drafts (team "Antony Babu's team"). Figma folders can't be created through the MCP.
+- **Single page:** "ObairGo" = node `2:2`.
+- **On the page:** Foundations board `2:59` (0,0) · Components board `3:3` (1600,0) · Section "Website" `14:134` (0,2600) containing **Home** `14:135` (in progress; hero `14:163`; product-shot collage `14:200` with an empty **Screen slot** `14:211` meant to hold a scaled copy of the Jobs screen once that is designed).
+- **Planned layout on the page:** sections **Design system** (Foundations + Components), **Website** (Home), **Onboarding**, **App** (Dashboard, Jobs, Add job modal, Applications, Connectors, Profile).
+
+**Component node IDs**
+
+| Component | IDs |
+| --- | --- |
+| Button set `3:38` | Primary `3:10`, Secondary `3:16`, Ghost `3:22`, AI `3:28` · props `Label#3:0`, `Show icon#3:6`, `Icon#3:12` |
+| Logo set `4:55` | Light `4:44`, Dark `4:51` |
+| Top Nav | `13:85` (nested nav items named `Nav/Dashboard`, `Nav/Jobs`, `Nav/Applications`, `Nav/Connectors`) |
+| Nav Item set `3:113` | Default `3:104`, Active `3:109` · `Label#3:26`, `Icon#3:29` |
+| Job Tab set `13:171` | Default `13:141`, Active `13:156` · `Role#13:0`, `Company#13:3`, `Initial#13:6`, `Status#13:9`, `Time#13:12`, `Match#13:15` |
+| Stat Card | `13:175` · `Value#13:18`, `Label#13:19`, `Delta#13:20`, `Icon#13:21` |
+| Document Card set `13:263` | ATS resume `13:191`, Cover letter `13:227` · `Job#13:25`, `Version#13:31` |
+| Provider Card set `4:243` | Connected `4:190`, Not connected `4:239` · `Name#4:0`, `Vendor#4:3`, `Initial#4:6`, `Model#4:9` |
+| Form Field set `3:99` | Resume `3:73`, AI `3:84`, Needs you `3:95` · `Label#3:18`, `Value#3:22` |
+| Source Badge set `3:61` | Resume `3:45`, AI `3:51`, Needs you `3:57` |
+| Keyword Chip set `3:133` | Matched `3:118`, Missing `3:123`, Added `3:129` · `Keyword#3:32` |
+| Job Result Row | `4:339` · `Role#4:15`, `Initial#4:16` |
+
+**Icon component IDs:** home 2:202, user 2:206, briefcase 2:211, search 2:215, folder 2:218, settings 2:224, sparkles 2:228, link 2:232, upload 2:237, file 2:242, check 2:245, mail 2:249, key 2:254, arrowRight 2:258, download 2:263, plus 2:266, external 2:271, alert 2:275, x 2:278, chevronDown 2:281, loader 2:284, eye 2:288, copy 2:292, target 2:297, mapPin 2:301, shield 2:305, database 2:310, pencil 2:314, clock 2:318, globe 2:323, grid 9:149, plug 9:154, sun 9:158, moon 9:161, trendingUp 9:165, send 9:169, layers 9:174, bell 9:178, filter 9:181, chevronRight 9:184, more 9:189, calendar 9:193, code 9:197, lock 9:201, zap 9:204, star 9:207, palette 9:214, trash 9:219, server 9:224, history 9:229.
+
+**Gradient paint style IDs:** Brand `S:5f766534740c341bc0639dac3457c337f56fc46e,` · Brand Soft `S:607234b80ac94ca3350dafd7f2add84459121564,` · AI `S:cf4e0a02e1994b937f1318493777bd9e0ed92b96,` · AI Soft `S:4659dad98e8e0e5dbed0e214a3f0dcaa2a85c1e0,` · Hero `S:25d2669c9cc195a4f33f07efa4c36f43a14abdce,` · Ring `S:33f9b3fc8ae49fcbdae54d2912276e777c1356b4,` · Glow `S:0c944f641b78d206f479be4d6aa94e4a1e9fd9fa,` · Glow AI `S:634bbf99ccdc6b4098f8bb9a846a45a119e2f08c,`
+
+**Plugin API notes that bit us:** switch page with `await figma.setCurrentPageAsync(page)` once per call · text styles via `await node.setTextStyleIdAsync(id)`, gradients via `await node.setFillStyleIdAsync(id)` · colors are 0–1 · `resize()` resets sizing to FIXED, so set HUG/FILL after `appendChild` · `figma.setFileThumbnailNodeAsync` is not supported · a failed call rolls back everything it did · TEXT component-property defaults are shared by all variants (don't use one for text that differs per variant).
+
+---
+
+## 9. Progress log
+
+| Date | What happened |
+| --- | --- |
+| 2026-12-03 | Project started. Requirements written ([docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)), README with vision and roadmap. Commit `3f5449a`. |
+| 2026-12-03 | **Design v0.1:** Figma file with 4 pages, design system and 12 screens (onboarding, profile review, settings, dashboard, Apify search, add job, match report, tailored resume, cover letter, application folder, applications). Documented in [docs/DESIGN.md](docs/DESIGN.md). Commit `1d1566f`. |
+| 2026-12-03 | **Owner review of v0.1:** rejected colors (warm), dark sidebar/hero, logo, and multi-page Figma; asked for the new IA in §4. |
+| 2026-12-03 | **Redesign v0.2 started:** Figma merged into one page; old screens deleted; white background, cool neutrals, 8 gradient styles, 20 new icons. Components rebuilt: new logo, gradient buttons (Dark variant removed), light nav items, gradient provider tiles + token usage; new Top Nav, Job Tab, Stat Card, Document Card; old Sidebar and Application Card removed. Home page started (nav + hero + collage). |
+| 2026-12-03 | Owner asked to **ask questions before building** and to keep **this file** as the portable backup. Build paused for questions (§10). |
+
+---
+
+## 10. Open questions (ask the owner before building further)
+
+| # | Question | Assumed for now |
+| --- | --- | --- |
+| Q1 | What is "**JD coding**"? A cover letter, or something else? | Cover letter |
+| Q2 | "Nest.js": **Next.js** (one full-stack JS app) or **NestJS** (backend) with a separate front end? | Next.js |
+| Q3 | **Single-user local app** (runs on your own machine) or **multi-user** with sign-in? | Single-user local |
+| Q4 | **Theme option:** light only with accent colors, or a full light/dark mode? | Light/Dark/System + accent |
+| Q5 | **Application stages** to track (e.g. Saved → Applied → Interview → Offer → Rejected)? How are "responses" recorded: manual status change or read from email? | Manual stages |
+| Q6 | **Job boards** to search through Apify (LinkedIn, Indeed, Naukri, others) and default country/region? | Not set |
+| Q7 | **Open-source license** (MIT, Apache-2.0, AGPL)? | Not set |
+| Q8 | Is the **Home page** for a hosted public website, or the start page of the local app/README? | Public website |
+
+---
+
+## 11. Next steps
+
+1. Get answers to §10 and record them here (and in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)).
+2. Finish the Home page (works-with strip, how it works, features, connectors band, open-source CTA, footer).
+3. Onboarding: Connect AI, Upload resume.
+4. App screens: Dashboard, Jobs (selected job), Add job modal, Applications, Connectors, Profile + Appearance.
+5. Arrange the page into sections; screenshot-review every screen; rewrite [docs/DESIGN.md](docs/DESIGN.md) for v0.2.
+6. Design review with the owner → then development.
+
+---
+
+## 12. Repository
+
+```
+ObairGo/
+├── PROJECT_CONTEXT.md   ← this file (single source of truth / handoff)
+├── README.md            vision, roadmap, stack
+├── docs/
+│   ├── REQUIREMENTS.md  product requirements
+│   └── DESIGN.md        design v0.1 (superseded by v0.2; to be rewritten)
+└── .gitignore
+```
+
+Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Nothing has been pushed; `gh` is not installed.

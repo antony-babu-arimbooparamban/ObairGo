@@ -1,6 +1,6 @@
 # ObairGo — Product Design
 
-> Status: **v0.1, in review.** Screens are designed in Figma first. Code starts after this design is agreed.
+> Status: **v0.1, superseded.** The owner reviewed v0.1 and asked for a redesign (white background, gradients, top navigation, a single Figma page). Redesign v0.2 is in progress; its current state, IA and component IDs are in [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md). This file will be rewritten for v0.2. The v0.1 screens below were removed from Figma.
 
 **Figma file:** [ObairGo — Product Design](https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo)
 

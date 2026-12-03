@@ -27,7 +27,8 @@ Job hunting means rewriting the same resume over and over, guessing which keywor
 
 ### Phase 0: Design
 - [x] Design system: color and size tokens, type scale, icons, components
-- [x] Figma screens for Phase 1 and Phase 2 ([see the design](docs/DESIGN.md))
+- [x] First design (v0.1) for Phase 1 and Phase 2, reviewed
+- [ ] Redesign v0.2: white and gradient look, top navigation, Home page, Jobs with per-job tabs (in progress)
 - [ ] Design review and sign-off
 
 ### Phase 1: AI profile
@@ -60,8 +61,9 @@ The app framework is being finalized during the design phase.
 
 ## Project docs
 
+- [Project context](PROJECT_CONTEXT.md): start here. Everything about the project in one file: status, decisions, design system, open questions, next steps
 - [Product requirements](docs/REQUIREMENTS.md)
-- [Product design](docs/DESIGN.md): 12 screens and the design system, designed in Figma before any code
+- [Product design](docs/DESIGN.md): design v0.1 (superseded; being rewritten for v0.2)
 
 ## Contributing
 
