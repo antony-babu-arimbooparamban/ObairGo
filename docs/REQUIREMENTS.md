@@ -51,31 +51,43 @@ ObairGo is an open-source, AI-driven job portal. The user brings their own AI ke
 
 ### 2.3 Generate the application
 - **Generate ATS resume**: builds a new ATS-friendly resume for this job that works in the relevant missing keywords (only where the user's real experience supports them).
-- **Generate cover letter** for the job (to be confirmed: the original note says "JD coding").
-- Shows the recruiter email when one was found.
+- **Generate cover letter** and a short **email draft** to the recruiter (the original note's "JD coding"; confirmed 2026-12-03).
+- Shows the recruiter email when one was found. The email draft opens in the user's own mail app; ObairGo never sends email itself.
+
+### 2.3a Application stages
+- Each job has a manual stage: **Saved → Applied → Interview → Offer → Rejected**.
+- "Responses" on the Dashboard counts jobs that reached Interview, Offer or Rejected.
 
 ### 2.4 Application package
 - Everything for one job (job details, match report, tailored resume, cover letter, email, apply link) is grouped into one **application folder**.
 - The user can browse their application folders one by one.
 
 ### 2.5 Job search via Apify
-- The user searches jobs (keywords, location) through Apify job-board scrapers.
+- The user searches jobs (keywords, location) through Apify job-board scrapers, connected over **Apify MCP**.
+- Boards: **LinkedIn, Indeed, Naukri, Google Jobs, Apna**, plus other strong but less-known job sites (the list depends on which Apify actors exist and work).
 - Any result can be sent straight into the 2.1 → 2.4 flow.
 
 ---
 
-## Technical direction (to be confirmed before development)
+## General
+
+- **Single-user, local app.** Runs on the user's own machine. No sign-up or login.
+- **Themes:** Light (default, pure white), Dark, System, plus accent colors.
+- **Home page:** a public website (what ObairGo is, how to install) and a short welcome screen inside the app.
+
+---
+
+## Technical direction (confirmed 2026-12-03)
 
 | Area | Direction |
 | --- | --- |
-| App | JavaScript, Next.js or NestJS (to confirm) |
+| App | JavaScript, **Next.js** (one full-stack app) |
 | Database | MongoDB, running locally |
 | AI | User-supplied OpenAI and Anthropic API keys |
-| Job search | Apify |
+| Job search | Apify, via MCP |
+| License | Apache-2.0 |
 | Design | Figma, designed before any code |
 
 ## Open questions
-- Is "JD coding" a cover letter, or something else?
-- Next.js (full-stack React) or NestJS (backend framework) with a separate front end?
-- Single-user local app, or multi-user with sign-in?
-- Which open-source license (for example MIT)?
+- Which extra lesser-known job sites to include besides Apna?
+- Default country/region for job search?

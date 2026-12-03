@@ -42,22 +42,20 @@ Job hunting means rewriting the same resume over and over, guessing which keywor
 - [ ] Extract and rank ATS keywords from the job post
 - [ ] Match % between your profile and the job, with ranked missing keywords
 - [ ] Generate an ATS-friendly resume for the job
-- [ ] Generate a cover letter for the job
+- [ ] Generate a cover letter and a recruiter email draft for the job
 - [ ] Show the recruiter email when the post has one
-- [ ] Application folders, one per job
-- [ ] Job search via Apify
+- [ ] One place per job: match, files, stage (Saved → Applied → Interview → Offer → Rejected)
+- [ ] Job search via Apify MCP: LinkedIn, Indeed, Naukri, Google Jobs, Apna and more
 
 ## Tech stack
 
 | Layer | Choice |
 | --- | --- |
-| Language | JavaScript |
+| App | Next.js (JavaScript), single-user, runs locally |
 | Database | MongoDB (local) |
 | AI | OpenAI and Anthropic APIs, with the user's own keys |
-| Job search | Apify |
+| Job search | Apify, via MCP |
 | Design | Figma |
-
-The app framework is being finalized during the design phase.
 
 ## Project docs
 
@@ -71,4 +69,4 @@ ObairGo is at the design stage. Ideas, feedback and issues are welcome. Contribu
 
 ## License
 
-To be decided.
+Apache License 2.0. The license file will be added before the first public release.

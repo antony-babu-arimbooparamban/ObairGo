@@ -13,8 +13,8 @@
 | | |
 | --- | --- |
 | **Stage** | Design (Figma). No application code yet, on purpose. |
-| **Working on** | Redesign v0.2 after the owner's review of v0.1. Components are done; the Home page is half built. **Paused** to gather answers to the open questions (section 10) before building more. |
-| **Next** | Get the owner's answers → record them here → finish Home, Onboarding, Dashboard, Jobs, Applications, Connectors, Profile in Figma → design review → only then start development. |
+| **Working on** | Redesign v0.2 after the owner's review of v0.1. Components are done; the Home page is half built. The build was paused to ask the open questions; **all 8 are now answered** (decisions D6–D13 in §5). |
+| **Next** | Resume the Figma build with the answers: finish Home, welcome screen, Onboarding, Dashboard, Jobs, Applications, Connectors, Profile (with Light/Dark/System theme) → design review → only then start development (Next.js + local MongoDB). |
 | **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, not pushed anywhere yet) |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
 
@@ -36,14 +36,15 @@ ObairGo (*obair* = "work") is an **open-source, AI-driven job portal**. The user
 ### Phase 2 — Job match and apply
 1. Paste a **job link** → fetch the post → extract title, company, location, description, requirements, and the **recruiter email** if present.
 2. Extract **ATS keywords**, rank them, show **match %**, **missing keywords ranked**, and a **target %**.
-3. Buttons: **Generate ATS resume** for this job and generate a **"JD coding"** document (assumed to be a **cover letter**; not yet confirmed, see §10).
+3. Buttons: **Generate ATS resume** for this job and generate the **"JD coding"** documents, which the owner confirmed are a **cover letter plus a short email draft** to the recruiter.
 4. Show the recruiter email when one is found.
 5. Keep everything per job together, browsable one by one.
-6. **Job search through Apify MCP.**
+6. **Job search through Apify MCP** on LinkedIn, Indeed, Naukri, Google Jobs, Apna, and other strong but less-known job sites (see D11).
 
 ### Non-functional
 - **Simple stack:** plain JavaScript. **No Supabase, no Postgres.** **Local MongoDB**, with documents shaped for fast reads.
-- **Framework:** owner said "Nest.js" — could mean **Next.js** or **NestJS** (unconfirmed, §10).
+- **Framework: Next.js** (confirmed; the owner's "Nest.js" meant Next.js).
+- **Single-user, local app:** runs on the user's own machine, no sign-in.
 - **Open source on GitHub:** well documented, an attractive and passionate repo, **every change committed**.
 
 Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
@@ -72,7 +73,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 - **Applications:** a library of all created resumes and letters (they also appear inside each job).
 - **Dashboard:** stats such as how many applied, responses, etc.
 - **Connectors:** they liked it. All tokens/keys go here: AI providers (more token options), **MCP servers with an easy connect + search**, MongoDB.
-- **Themes:** an option to set the theme.
+- **Themes:** Light / Dark / System plus accent colors (confirmed). **Light is the default** and stays pure white; dark surfaces appear only when the user picks Dark.
 - **Home page:** a public landing page explaining what ObairGo does, with images.
 - **Figma structure: ONE page only.** No Cover / Foundations / Phase 1 / Phase 2 pages. Sections and many layouts on that one page are fine.
 
@@ -87,25 +88,34 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | D3 | **No auto-sending email.** ObairGo opens the user's own mail app with recruiter email, subject and attachments filled | Safer; user stays in control. |
 | D4 | **Local first:** keys stored encrypted in local MongoDB; **one document per job/application** (job, match, resume, letter together) so one read loads a whole job; exportable to `~/ObairGo/applications/<job>/` | Fast reads, easy backup. |
 | D5 | **Color meaning:** green = brand / matched / success; violet = anything AI-generated; blue = came from the resume; amber = needs the user; red = missing | Users can see at a glance where data came from. |
+| D6 | **"JD coding" = cover letter + recruiter email draft.** Each job gets three generated "creatives": ATS resume, cover letter, email draft | Owner's answer, 2026-12-03. |
+| D7 | **Single-user, local.** No sign-up/login screens; the avatar opens the one local profile | Owner's answer. Simplest for an open-source app. |
+| D8 | **Theme: Light / Dark / System + accent colors.** Light (white) is the default | Owner's answer. Needs a Dark mode in the Figma color variables. |
+| D9 | **Manual application stages:** Saved → Applied → Interview → Offer → Rejected. "Responses" on the Dashboard = jobs that reached Interview, Offer or Rejected | Owner's answer. Email-based tracking is not planned. |
+| D10 | **Framework: Next.js** (one full-stack JavaScript app) with local MongoDB | Owner's answer. |
+| D11 | **Job boards via Apify:** LinkedIn, Indeed, Naukri, Google Jobs, **Apna**, plus other strong but less-known job sites. The exact extra list depends on which Apify actors exist and work (to research before development) | Owner's answer. |
+| D12 | **License: Apache-2.0** | Owner's answer. The official LICENSE text gets added before the repo goes public. |
+| D13 | **Home page = both** a public website (for example on GitHub Pages: what ObairGo is, how to install) **and** a short welcome screen inside the local app that leads into onboarding | Owner's answer. |
 
 ---
 
 ## 6. Information architecture (v0.2, in progress)
 
-**Website (public)**
-- **Home** — nav (How it works, Features, Connectors, Open source, GitHub, Get started) · hero with gradient glow + product-shot collage · works-with strip (OpenAI, Anthropic, Apify, MongoDB) · how it works (4 steps) · feature bento · connectors band · open-source call to action · footer.
+**Website (public, e.g. GitHub Pages)**
+- **Home** — nav (How it works, Features, Connectors, Open source, GitHub, Get started) · hero with gradient glow + product-shot collage · works-with strip (OpenAI, Anthropic, Apify, MongoDB) · how it works (4 steps) · feature bento · connectors band · open-source call to action · install steps · footer.
 
-**Onboarding** (first run)
+**Onboarding** (first run of the local app; no sign-in)
+0. **Welcome** — short version of the Home pitch inside the app, "Get started" button.
 1. **Connect AI** — OpenAI and/or Anthropic key, model, test connection. Required.
 2. **Upload resume** — PDF/DOCX, live parse progress (text → sections → fields → AI fill), then into Profile review.
 
 **App** (top nav: Dashboard · Jobs · Applications · Connectors · theme toggle · avatar)
-- **Dashboard** — stat cards (applied, saved, resumes created, average match, responses) · gradient "add a job" banner · pipeline/funnel · applications over time · top missing skills · recent jobs.
-- **Jobs** — top: mini dashboard of searched jobs + **+ Add job**. Left: **job tabs** (history list, one per job). Right: **one scrolling view** for the selected job: header + applied status · match ring (current vs target) · resume match keywords with "Have it" · creatives (ATS resume + cover letter cards, generate buttons) · job profile/JD with keyword highlights · recruiter email · activity.
-- **+ Add job** (modal) — tabs: **Paste link** · **Search (Apify MCP)** · **Enter manually**; results go straight into a new job tab.
-- **Applications** — library of every generated resume and letter (thumbnails, job, match, status, filters).
+- **Dashboard** — stat cards (applied, saved, resumes created, average match, responses) · gradient "add a job" banner · pipeline by stage (Saved → Applied → Interview → Offer → Rejected) · applications over time · top missing skills · recent jobs.
+- **Jobs** — top: mini dashboard of searched jobs + **+ Add job**. Left: **job tabs** (history list, one per job, showing stage and match). Right: **one scrolling view** for the selected job: header + **stage selector** · match ring (current vs target) · resume match keywords with "Have it" · **creatives: ATS resume, cover letter, email draft** (generate / regenerate / download; email opens in the user's mail app) · job profile/JD with keyword highlights · recruiter email · activity.
+- **+ Add job** (modal) — tabs: **Paste link** · **Search (Apify MCP:** LinkedIn, Indeed, Naukri, Google Jobs, Apna, more**)** · **Enter manually**; results go straight into a new job tab.
+- **Applications** — library of every generated resume, letter and email draft (thumbnails, job, match, stage, filters).
 - **Connectors** — **AI providers** (OpenAI, Anthropic; key, model, default, token usage and monthly limit, add key) · **MCP servers** (Apify MCP connected; URL/token; "try a search"; add MCP server) · **Database** (local MongoDB URI, test).
-- **Profile** (from the avatar) — profile fields with source badges · resume file · **Appearance** (theme).
+- **Profile** (from the avatar) — profile fields with source badges · resume file · **Appearance**: Light / Dark / System + accent color swatches.
 
 ---
 
@@ -215,33 +225,43 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-03 | **Design v0.1:** Figma file with 4 pages, design system and 12 screens (onboarding, profile review, settings, dashboard, Apify search, add job, match report, tailored resume, cover letter, application folder, applications). Documented in [docs/DESIGN.md](docs/DESIGN.md). Commit `1d1566f`. |
 | 2026-12-03 | **Owner review of v0.1:** rejected colors (warm), dark sidebar/hero, logo, and multi-page Figma; asked for the new IA in §4. |
 | 2026-12-03 | **Redesign v0.2 started:** Figma merged into one page; old screens deleted; white background, cool neutrals, 8 gradient styles, 20 new icons. Components rebuilt: new logo, gradient buttons (Dark variant removed), light nav items, gradient provider tiles + token usage; new Top Nav, Job Tab, Stat Card, Document Card; old Sidebar and Application Card removed. Home page started (nav + hero + collage). |
-| 2026-12-03 | Owner asked to **ask questions before building** and to keep **this file** as the portable backup. Build paused for questions (§10). |
+| 2026-12-03 | Owner asked to **ask questions before building** and to keep **this file** as the portable backup. Build paused for questions. |
+| 2026-12-03 | **All 8 open questions answered** → decisions D6–D13 (cover letter + email draft, single-user local, Light/Dark/System theme, manual stages, Next.js, job boards incl. Apna, Apache-2.0, Home page as both website and in-app welcome). |
 
 ---
 
-## 10. Open questions (ask the owner before building further)
+## 10. Questions
 
-| # | Question | Assumed for now |
+### Answered (2026-12-03)
+
+| # | Question | Answer |
 | --- | --- | --- |
-| Q1 | What is "**JD coding**"? A cover letter, or something else? | Cover letter |
-| Q2 | "Nest.js": **Next.js** (one full-stack JS app) or **NestJS** (backend) with a separate front end? | Next.js |
-| Q3 | **Single-user local app** (runs on your own machine) or **multi-user** with sign-in? | Single-user local |
-| Q4 | **Theme option:** light only with accent colors, or a full light/dark mode? | Light/Dark/System + accent |
-| Q5 | **Application stages** to track (e.g. Saved → Applied → Interview → Offer → Rejected)? How are "responses" recorded: manual status change or read from email? | Manual stages |
-| Q6 | **Job boards** to search through Apify (LinkedIn, Indeed, Naukri, others) and default country/region? | Not set |
-| Q7 | **Open-source license** (MIT, Apache-2.0, AGPL)? | Not set |
-| Q8 | Is the **Home page** for a hosted public website, or the start page of the local app/README? | Public website |
+| Q1 | What is "JD coding"? | Cover letter **+ recruiter email draft** (D6) |
+| Q2 | Next.js or NestJS? | **Next.js** (D10) |
+| Q3 | Single-user or multi-user? | **Single-user, local** (D7) |
+| Q4 | Theme option? | **Light / Dark / System** + accents; Light default (D8) |
+| Q5 | Application stages? | **Manual:** Saved → Applied → Interview → Offer → Rejected (D9) |
+| Q6 | Job boards via Apify? | LinkedIn, Indeed, Naukri, Google Jobs, **Apna**, plus other strong lesser-known sites (D11) |
+| Q7 | License? | **Apache-2.0** (D12) |
+| Q8 | Where does the Home page live? | **Both:** public website + in-app welcome (D13) |
+
+### Still open (smaller; ask when the related work starts)
+
+| # | Question |
+| --- | --- |
+| Q9 | Which extra lesser-known job sites to include besides Apna (research which Apify actors exist, then confirm with the owner)? |
+| Q10 | Default country/region for job search (India?) |
 
 ---
 
 ## 11. Next steps
 
-1. Get answers to §10 and record them here (and in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)).
-2. Finish the Home page (works-with strip, how it works, features, connectors band, open-source CTA, footer).
-3. Onboarding: Connect AI, Upload resume.
-4. App screens: Dashboard, Jobs (selected job), Add job modal, Applications, Connectors, Profile + Appearance.
+1. Resume the Figma build with D6–D13: finish the Home page (works-with strip, how it works, features, connectors band, open-source CTA, install steps, footer).
+2. Add a **Dark** mode to the "ObairGo Color" variables; add an **Email draft** variant to Document Card; add stage colors for Saved/Applied/Interview/Offer/Rejected.
+3. Onboarding: Welcome, Connect AI, Upload resume.
+4. App screens: Dashboard, Jobs (selected job), Add job modal, Applications, Connectors, Profile + Appearance; show one screen in Dark to prove the theme.
 5. Arrange the page into sections; screenshot-review every screen; rewrite [docs/DESIGN.md](docs/DESIGN.md) for v0.2.
-6. Design review with the owner → then development.
+6. Design review with the owner → then development (Next.js + local MongoDB). Add the official Apache-2.0 LICENSE text before the repo goes public.
 
 ---
 
