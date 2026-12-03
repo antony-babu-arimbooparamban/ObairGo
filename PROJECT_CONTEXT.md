@@ -189,7 +189,8 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 - **File:** `HJJKUUIRrCk6Wpf1u6iXbo` — "ObairGo — Product Design", in the owner's Drafts (team "Antony Babu's team"). Figma folders can't be created through the MCP.
 - **Single page:** "ObairGo" = node `2:2`.
-- **On the page:** Foundations board `2:59` (0,0) · Components board `3:3` (1600,0) · Section "Website" `14:134` (0,2600) containing **Home** `14:135` (in progress; hero `14:163`; product-shot collage `14:200` with an empty **Screen slot** `14:211` meant to hold a scaled copy of the Jobs screen once that is designed).
+- **On the page:** Foundations board `2:59` (0,0) · Components board `3:3` (1600,0) · Section "Website" `14:134` (0,2600) containing **Home** `14:135` (done; hero `14:163`; product-shot collage `14:200` whose **Screen slot** `14:211` gets a scaled copy of the Jobs screen once that is designed).
+- **Color modes:** collection "ObairGo Color" has modes **Light** and **Dark** (mode id `20:0`). `bg/inverse*` and `text/inverse*` stay the same in both modes (they are for text on gradients and the dark theme preview). Gradient paint styles are not mode-aware, so in Dark screens swap soft gradients for `brand/soft`.
 - **Planned layout on the page:** sections **Design system** (Foundations + Components), **Website** (Home), **Onboarding**, **App** (Dashboard, Jobs, Add job modal, Applications, Connectors, Profile).
 
 **Component node IDs**
@@ -200,9 +201,10 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | Logo set `4:55` | Light `4:44`, Dark `4:51` |
 | Top Nav | `13:85` (nested nav items named `Nav/Dashboard`, `Nav/Jobs`, `Nav/Applications`, `Nav/Connectors`) |
 | Nav Item set `3:113` | Default `3:104`, Active `3:109` · `Label#3:26`, `Icon#3:29` |
-| Job Tab set `13:171` | Default `13:141`, Active `13:156` · `Role#13:0`, `Company#13:3`, `Initial#13:6`, `Status#13:9`, `Time#13:12`, `Match#13:15` |
+| Job Tab set `13:171` | Default `13:141`, Active `13:156` · `Role#13:0`, `Company#13:3`, `Initial#13:6`, `Time#13:12`, `Match#13:15` · nested exposed instance `Stage` (Stage Pill) |
+| Stage Pill set `20:333` | Saved `20:318`, Applied `20:321`, Interview `20:324`, Offer `20:327`, Rejected `20:330` · variant prop `Stage` |
 | Stat Card | `13:175` · `Value#13:18`, `Label#13:19`, `Delta#13:20`, `Icon#13:21` |
-| Document Card set `13:263` | ATS resume `13:191`, Cover letter `13:227` · `Job#13:25`, `Version#13:31` |
+| Document Card set `13:263` | ATS resume `13:191`, Cover letter `13:227`, Email draft `20:353` · `Job#13:25`, `Version#13:31` |
 | Provider Card set `4:243` | Connected `4:190`, Not connected `4:239` · `Name#4:0`, `Vendor#4:3`, `Initial#4:6`, `Model#4:9` |
 | Form Field set `3:99` | Resume `3:73`, AI `3:84`, Needs you `3:95` · `Label#3:18`, `Value#3:22` |
 | Source Badge set `3:61` | Resume `3:45`, AI `3:51`, Needs you `3:57` |
@@ -227,6 +229,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-03 | **Redesign v0.2 started:** Figma merged into one page; old screens deleted; white background, cool neutrals, 8 gradient styles, 20 new icons. Components rebuilt: new logo, gradient buttons (Dark variant removed), light nav items, gradient provider tiles + token usage; new Top Nav, Job Tab, Stat Card, Document Card; old Sidebar and Application Card removed. Home page started (nav + hero + collage). |
 | 2026-12-03 | Owner asked to **ask questions before building** and to keep **this file** as the portable backup. Build paused for questions. |
 | 2026-12-03 | **All 8 open questions answered** → decisions D6–D13 (cover letter + email draft, single-user local, Light/Dark/System theme, manual stages, Next.js, job boards incl. Apna, Apache-2.0, Home page as both website and in-app welcome). |
+| 2026-12-03 | Build resumed. **Home page finished** (nav, hero, works-with, how it works, feature bento, connectors band, open source + install, footer). **Dark mode** added to the color variables. New **Stage Pill** component (5 stages) now used inside Job Tab. **Email draft** variant added to Document Card. |
 
 ---
 
