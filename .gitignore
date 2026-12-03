@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Environment and secrets (AI keys, Mongo URI)
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+build/
+.next/
+out/
+
+# Uploaded resumes and generated files (local data)
+uploads/
+storage/
+
+# Logs and OS files
+*.log
+.DS_Store

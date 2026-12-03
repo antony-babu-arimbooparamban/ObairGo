@@ -1,0 +1,81 @@
+# ObairGo — Product Requirements
+
+> Status: **Design phase.** Screens are being designed in Figma first. Development starts only after the design is reviewed.
+
+ObairGo is an open-source, AI-driven job portal. The user brings their own AI key (OpenAI ChatGPT or Anthropic Claude), and ObairGo uses it to understand their resume, match it against real job posts, and build a tailored application for each job.
+
+---
+
+## Guiding principles
+
+- **Simple first.** Plain JavaScript stack, a local MongoDB, no hosted database or auth platform.
+- **Bring your own AI.** Every AI call runs on the user's own ChatGPT or Claude key. Connecting one is required.
+- **Optimized data.** MongoDB documents are shaped for the reads the app makes most (profile, job analysis, application package), not as a raw dump.
+- **Open source from day one.** Every change is committed and documented.
+
+---
+
+## Phase 1 — AI profile from a resume
+
+### 1.1 Connect an AI provider (required)
+- In the profile/settings, the user connects **ChatGPT (OpenAI)** or **Claude (Anthropic)**, or both.
+- Each provider shows a link to where the user can create a key, a field for the API key/token, and a **Test connection** button.
+- The user picks a default provider and model.
+- Nothing AI-powered runs until at least one provider is connected, so this step is part of onboarding.
+
+### 1.2 Upload and parse a resume
+- The user uploads a resume (PDF or DOCX).
+- ObairGo extracts the text and parses it into structured profile fields: contact details, headline, summary, skills, work experience, education, projects, certifications, languages, links.
+- The resume file and the parsed data are saved in the local MongoDB.
+
+### 1.3 AI fill for missing fields
+- Fields the parser could not fill are sent to the connected AI with a purpose-built prompt that asks only for those fields, in a strict JSON shape.
+- Each field in the profile form shows where its value came from: **from resume**, **AI-filled**, or **empty / needs you**.
+- The user reviews, edits and saves the profile.
+
+---
+
+## Phase 2 — Job match and tailored applications
+
+### 2.1 Add a job by link
+- The user pastes a job-post link.
+- ObairGo fetches the post and extracts: title, company, location, description, requirements, and a recruiter **email** if the post contains one.
+
+### 2.2 ATS keyword analysis
+- AI extracts ATS keywords from the job post and ranks them by importance.
+- ObairGo compares the keywords with the user's profile and shows:
+  - an overall **match %** between the candidate and the job,
+  - matched keywords,
+  - **missing keywords, ranked** by importance,
+  - a **target match %** to aim for.
+
+### 2.3 Generate the application
+- **Generate ATS resume**: builds a new ATS-friendly resume for this job that works in the relevant missing keywords (only where the user's real experience supports them).
+- **Generate cover letter** for the job (to be confirmed: the original note says "JD coding").
+- Shows the recruiter email when one was found.
+
+### 2.4 Application package
+- Everything for one job (job details, match report, tailored resume, cover letter, email, apply link) is grouped into one **application folder**.
+- The user can browse their application folders one by one.
+
+### 2.5 Job search via Apify
+- The user searches jobs (keywords, location) through Apify job-board scrapers.
+- Any result can be sent straight into the 2.1 → 2.4 flow.
+
+---
+
+## Technical direction (to be confirmed before development)
+
+| Area | Direction |
+| --- | --- |
+| App | JavaScript, Next.js or NestJS (to confirm) |
+| Database | MongoDB, running locally |
+| AI | User-supplied OpenAI and Anthropic API keys |
+| Job search | Apify |
+| Design | Figma, designed before any code |
+
+## Open questions
+- Is "JD coding" a cover letter, or something else?
+- Next.js (full-stack React) or NestJS (backend framework) with a separate front end?
+- Single-user local app, or multi-user with sign-in?
+- Which open-source license (for example MIT)?

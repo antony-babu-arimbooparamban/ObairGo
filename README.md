@@ -1,0 +1,66 @@
+<div align="center">
+
+# ObairGo
+
+**An open-source, AI-driven job portal that turns your resume into a tailored application for every job.**
+
+*Obair* means "work". ObairGo gets you from a job link to a ready-to-send application.
+
+`Status: 🎨 Design phase`
+
+</div>
+
+---
+
+## Why ObairGo?
+
+Job hunting means rewriting the same resume over and over, guessing which keywords an ATS wants, and keeping track of dozens of applications. ObairGo does the repetitive parts with AI you control:
+
+- **Your resume, understood.** Upload it once; ObairGo parses it into a clean profile and asks AI to fill the gaps.
+- **Bring your own AI.** Connect your own ChatGPT (OpenAI) or Claude (Anthropic) key. Your data goes only to the provider you choose.
+- **Know your match.** Paste a job link and see how well you fit, which ATS keywords you hit, and which ones you are missing.
+- **One click to tailor.** Generate an ATS-friendly resume and a cover letter for that exact job.
+- **Everything in one place.** Each job gets its own application folder: the match report, tailored resume, cover letter, recruiter email and apply link.
+- **Find jobs too.** Search job boards through Apify and send any result straight into the flow.
+
+## Roadmap
+
+### Phase 1: AI profile
+- [ ] Connect ChatGPT and/or Claude with your own API key (required)
+- [ ] Upload a resume (PDF/DOCX) and parse it into profile fields
+- [ ] AI fills fields the parser missed, with clear "from resume / AI-filled / empty" labels
+- [ ] Review and save the profile to local MongoDB
+
+### Phase 2: Job match and tailored applications
+- [ ] Add a job by pasting its link
+- [ ] Extract and rank ATS keywords from the job post
+- [ ] Match % between your profile and the job, with ranked missing keywords
+- [ ] Generate an ATS-friendly resume for the job
+- [ ] Generate a cover letter for the job
+- [ ] Show the recruiter email when the post has one
+- [ ] Application folders, one per job
+- [ ] Job search via Apify
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| Language | JavaScript |
+| Database | MongoDB (local) |
+| AI | OpenAI and Anthropic APIs, with the user's own keys |
+| Job search | Apify |
+| Design | Figma |
+
+The app framework is being finalized during the design phase.
+
+## Project docs
+
+- [Product requirements](docs/REQUIREMENTS.md)
+
+## Contributing
+
+ObairGo is at the design stage. Ideas, feedback and issues are welcome. Contribution guidelines will be added when development starts.
+
+## License
+
+To be decided.
