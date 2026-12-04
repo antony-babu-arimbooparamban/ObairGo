@@ -372,13 +372,6 @@ strong,b,th {
   color:var(--secondary);
   margin-top:4px
 }
-
-.page-heading .sample-label {
-  font-size:11px;
-  color:var(--tertiary);
-  margin-top:2px
-}
-
 .heading-actions {
   display:flex;
   gap:8px;
@@ -1327,7 +1320,7 @@ textarea {
     font-size:28px
   }
 
-  .page-heading p:not(.sample-label) {
+  .page-heading p {
     font-size:14px
   }
 
@@ -1579,3 +1572,8 @@ textarea {
   gap:8px
 }
 
+
+/* Dashboard empty states (D17: the workspace starts empty). */
+.activity-chart { position:relative; }
+.chart-empty { position:absolute; inset:0; display:grid; place-items:center; margin:0; padding:24px; text-align:center; color:var(--secondary); }
+.skills-empty { padding:24px 8px; }

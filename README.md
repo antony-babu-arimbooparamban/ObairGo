@@ -23,11 +23,11 @@ npm run dev
 
 Open [Home](http://127.0.0.1:3000) or [Dashboard](http://127.0.0.1:3000/dashboard). Use Node.js 20.9 or newer.
 
-Implemented pages: Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. Navigation, manual job entry, search and filters, stage tracking, profile editing, document versions, TXT/JSON downloads, browser PDF printing and preferences work through a shared browser-local workspace. Initial jobs, profiles, scores and documents are labelled design examples.
+Implemented pages: Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. Navigation, manual job entry, search and filters, stage tracking, profile editing, document versions, TXT/JSON downloads, browser PDF printing and preferences work through a shared browser-local workspace. A new workspace starts empty and opens onboarding; nothing is pre-filled.
 
-**Production build and 11 unit tests passed.** AI, resume parsing, live board search and MongoDB are pending. API keys are not saved or sent; connector test buttons explain the missing backend. Resume selection saves metadata only. Browser storage is single-user and local to this browser; exports contain your profile and application text.
+**Production build, 14 unit tests and the browser check (`npm run test:browser`) pass.** AI, resume parsing, live board search and MongoDB are pending. API keys are not saved or sent; connector test buttons explain the missing backend. Resume selection saves metadata only. Browser storage is single-user and local to this browser; exports contain your profile and application text.
 
-The original Dashboard SVGs are present. Typography uses Inter throughout, with the owner-provided page/section/card/body/label/button/stat scale. The Inter variable font and its OFL license are included locally. **255 additional original Figma SVGs still need downloading:** external DNS is blocked here. Localhost binding and Chrome launch are also restricted, so browser interaction and visual verification remain pending. Run the commands above in your normal terminal, then `npm run test:browser` with the server running. See [implementation status and checks](docs/IMPLEMENTATION.md).
+All 321 original Figma SVGs are present. Typography uses Inter throughout, in the app and in the Figma file; app page titles are 28 px. The Inter variable font and its OFL license are included locally. To re-run the browser check, start `npm run dev`, then run `npm run test:browser`. See [implementation status and checks](docs/IMPLEMENTATION.md).
 
 ## Why ObairGo?
 

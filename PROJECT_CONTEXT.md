@@ -13,8 +13,8 @@
 | | |
 | --- | --- |
 | **Stage** | Frontend done, backend not started. Design ~95%, frontend UI ~85%, backend/AI/database 0%; whole product roughly 35–40%. |
-| **Working on** | Round 2 of owner questions answered (D15–D34, 2026-12-04). Waiting for the owner to name the next priority. |
-| **Next** | Owner picks the priority. Candidates: UI fixes from D15–D17 and the broken match ring/missing icons → backend (MongoDB, API routes, encrypted keys, OpenAI/Anthropic) → resume parsing → job match and generation → Apify. |
+| **Working on** | UI fixes done (2026-12-04): 28 px app titles, empty first run with onboarding, all Figma icons present, a working match ring, Figma switched to Inter. |
+| **Next** | Owner names the next priority. Remaining order: backend (MongoDB, API routes, encrypted keys, OpenAI/Anthropic) → resume parsing → job match and generation → Apify. |
 | **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, all code committed as of `3a51da0`, not pushed anywhere; public only when the whole project is complete, D34) |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
 
@@ -148,7 +148,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 ## 7. Design system (Figma)
 
-**Type (D16, 2026-12-04): Inter everywhere**, in code and, still to do, in Figma. App page titles are 28 px (D15). Code follows the owner's Inter scale in `src/app/typography.css` (see docs/IMPLEMENTATION.md), except that app page titles drop from 64 px to 28 px. The table below is the original Figma spec (Bricolage Grotesque / Geist / Geist Mono); update the Figma text styles to Inter and to the code scale.
+**Type (D16, 2026-12-04): Inter everywhere**, in code and in Figma. In Figma all 14 text styles and every text layer (3,309) now use Inter at the same size and weight (SemiBold → "Semi Bold"; Geist Mono roles became Inter Medium). Code follows the owner's Inter scale in `src/app/typography.css` on the Home page; inside the app and setup flow, page titles are 28 px and section/card titles 20 px (D15), matching Figma H1/H2. The table below lists the Figma sizes; the family is now Inter in every row (originally Bricolage Grotesque / Geist / Geist Mono).
 
 | Text style | Spec |
 | --- | --- |
@@ -289,6 +289,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-03 | **Implementation step 1 authorized and coded:** Next.js 16.4.6 / React 19.3.1 App Router, shared shell, Dashboard, themes, recent-job search/filter and validated browser drafts. Production build, dependency-tree check, JS/JSX parsing and five unit tests passed. A package lock was generated. Original asset/font download, localhost serving and Chrome verification remain blocked by the environment; git commit failed on index.lock permission. |
 | 2026-12-04 | **Frontend review.** Build passes, 11/11 unit tests pass, all main pages checked in the browser at 1440 px and 375 px (no horizontal overflow on mobile; Dark mode not re-checked). Found: the Jobs "Resume match" ring shows a broken image (its three SVGs return 404); 255 Figma SVGs still missing, 33 console 404s; app page titles are 64 px; Figma fonts (Bricolage/Geist) differ from code (Inter). The git lock is gone: all earlier code committed as `3a51da0`. |
 | 2026-12-04 | **Round 2: owner answered 20 questions** → decisions D15–D34 (28 px app titles, Inter everywhere, empty first run, OpenAI + Anthropic, per-task models, encrypted keys in MongoDB, cost warnings, AI parses the whole resume, PDF/DOCX without OCR, one master resume, link fallback chain, weighted match formula, 85% target, one ATS template as DOCX + PDF, Apify by API token, researched site list, candidate's city, 25 results, local MongoDB only, public only when complete). Owner will name the next priority. |
+| 2026-12-04 | **UI fixes (owner's first priority).** App titles 28 px with 20 px section/card titles (D15). Workspace starts empty and app pages redirect to onboarding, with "Skip setup for now" (D17); stored design examples are dropped; Dashboard chart now built from real stage history; empty states for Dashboard, Jobs, Applications and Profile. All 321 Figma SVGs downloaded; the Jobs match ring is now a CSS ring that fills to the score. Figma: 14 text styles and all text layers switched to Inter (D16). 14 unit tests and the browser check pass; checked Light/Dark at 1440 and 375 px. Commits `3a51da0` (earlier code), then this change. |
 
 ---
 
@@ -347,22 +348,22 @@ Asked to the owner as questions 1–20; recorded here as Q11–Q30. Details in �
 
 The owner requested the remaining pages on 2026-12-03. Next.js App Router, JavaScript and CSS now cover Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. `/connections` redirects to Connectors. See [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
 
-- Shared browser-local workspace: manual jobs, stage changes, skill confirmation, profile, preferences, connector definitions, document editing and versions. Previous manual drafts migrate into this workspace.
-- Real local TXT/JSON downloads, browser print/PDF and explicit mail-app handoff; no automatic mail or attachments. Sample data and analysis remain labelled.
+- Shared browser-local workspace: manual jobs, stage changes, profile, preferences, connector definitions, document editing and versions. Previous manual drafts migrate into this workspace.
+- **Starts empty (D17):** app pages redirect to onboarding until setup is finished or skipped. Design examples stored by earlier versions are dropped on load. The fictional jobs survive only in `src/lib/home-preview.js` for the Home illustration. Dashboard numbers and the 8-week chart come from the user's own records.
+- Real local TXT/JSON downloads, browser print/PDF and explicit mail-app handoff; no automatic mail or attachments.
 - AI, Apify, resume parsing, MongoDB, key encryption and DOCX conversion are pending. No API key is stored or transmitted. Resume selection stores filename/size only.
-- Production build and 11 Node tests pass. Original 66 Dashboard SVGs and three fonts are present. 255 added original Figma SVGs could not download due to DNS restrictions. Localhost binding and Chrome launch are restricted; visual/interaction verification is pending.
+- Production build, 14 Node tests and `npm run test:browser` pass (2026-12-04). All 321 original Figma SVGs and the Inter font are present. Checked at 1440 px and 375 px, Light and Dark.
 - Runtime assets use local paths; temporary Figma URLs are download inputs only. Preserve original SVG geometry.
 
 ## 11. Next steps
 
 The owner will choose the order (Q31). The work, as of 2026-12-04:
 
-1. **UI fixes:** app page titles to 28 px (D15); remove the sample data and start empty (D17); fix the broken Jobs match ring and missing icons (refresh the Figma asset URLs, run `npm run assets:download`, or draw the ring in CSS/SVG); switch the Figma text styles to Inter (D16). Then `npm run test:browser` and a Dark-mode check.
-2. **Backend:** local MongoDB, Next.js API routes, encrypted key storage (D20), OpenAI/Anthropic connection test, per-task models (D19), cost estimate and warnings (D21). Move the browser-only workspace into MongoDB.
-3. **Resume:** PDF/DOCX text extraction, AI parsing of the whole resume (D22), profile review with source badges.
-4. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation, DOCX + PDF export (D28).
-5. **Apify:** research which job-board actors work (D30), let the owner pick, then search by API token (D29) in the candidate's city (D31), 25 results (D32).
-6. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33). Do not push or publish without explicit instruction.
+1. **Backend:** local MongoDB, Next.js API routes, encrypted key storage (D20), OpenAI/Anthropic connection test, per-task models (D19), cost estimate and warnings (D21). Move the browser-only workspace into MongoDB.
+2. **Resume:** PDF/DOCX text extraction, AI parsing of the whole resume (D22), profile review with source badges.
+3. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation, DOCX + PDF export (D28).
+4. **Apify:** research which job-board actors work (D30), let the owner pick, then search by API token (D29) in the candidate's city (D31), 25 results (D32).
+5. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33). Do not push or publish without explicit instruction.
 
 ---
 
@@ -372,7 +373,7 @@ The owner will choose the order (Q31). The work, as of 2026-12-04:
 ObairGo/
 ├── src/app/               App Router pages, root layout and CSS
 ├── src/components/        shared shell, UI controls and Dashboard components
-├── src/lib/               sample data and validated local draft helpers
+├── src/lib/               workspace model, local draft helpers, Home illustration data
 ├── public/                original Figma assets/fonts after download
 ├── scripts/               asset download/check and browser verification
 ├── tests/                 draft validation and storage tests

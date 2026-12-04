@@ -49,3 +49,17 @@ input, select, textarea, .document-text-editor, .key-input input { font:var(--ty
   h1, .page-heading h1, .jobs-header h1, .hero-copy h1, .welcome-content h1,
   .setup-connect-layout h1, .setup-upload-layout h1 { font-size:40px; }
 }
+/* D15 (2026-12-04): inside the app and the setup flow, page titles follow Figma Heading/H1 (28 px).
+   Section and card titles step down to 20 px (Figma Heading/H2) so the page title stays the largest.
+   The public Home page keeps the display scale above. The welcome screen keeps a 40 px headline. */
+.app-shell, .setup-page {
+  --type-page-title:700 28px/1.25 var(--font-body);
+  --type-section-title:700 20px/1.3 var(--font-body);
+  --type-card-title:700 20px/1.3 var(--font-body);
+}
+.setup-page .welcome-content { --type-page-title:700 40px/1.15 var(--font-body); }
+@media (max-width:767px) {
+  .app-shell h1, .app-shell .page-heading h1, .app-shell .jobs-header h1,
+  .setup-page .page-heading h1, .setup-connect-layout h1, .setup-upload-layout h1 { font-size:28px; }
+  .setup-page .welcome-content h1 { font-size:36px; }
+}

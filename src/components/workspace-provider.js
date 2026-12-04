@@ -2,11 +2,11 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { DRAFTS_KEY } from '@/lib/job-drafts';
-import { WORKSPACE_KEY, seedWorkspace, hydrateWorkspace } from '@/lib/workspace';
+import { WORKSPACE_KEY, emptyWorkspace, hydrateWorkspace } from '@/lib/workspace';
 
 const Context = createContext(null);
 export function WorkspaceProvider({ children }) {
-  const [state, setState] = useState(seedWorkspace);
+  const [state, setState] = useState(emptyWorkspace);
   const current = useRef(state);
   const [ready, setReady] = useState(false);
   const [notice, notify] = useState('');

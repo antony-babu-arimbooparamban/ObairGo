@@ -112,9 +112,7 @@ Preserve the pure white Light canvas, green brand gradients, cool borders and li
 
 | Role | Design language |
 | --- | --- |
-| Display/headings | Bricolage Grotesque |
-| UI/body | Geist |
-| Keywords/data | Geist Mono |
+| All text | Inter (since 2026-12-04, D16; Bricolage Grotesque and Geist retired). The 14 Figma text styles keep their sizes. |
 | Brand, success, matched | Green |
 | AI output/actions | Violet |
 | Resume-sourced values | Blue |

@@ -28,7 +28,7 @@ export function AddJobDialog({ initialUrl = '', initialMethod = 'manual', existi
         <label>Location<input name="location" placeholder="Kochi, India" maxLength={160} /></label>
         <label>Work mode<select name="workMode"><option>Remote</option><option>Hybrid</option><option>On-site</option></select></label>
         <label>Salary range (optional)<input name="salary" placeholder="₹28–36 LPA" maxLength={160} /></label>
-        <label>Recruiter email (optional)<input type="email" name="email" placeholder="hiring@northwind.example" maxLength={254} /></label>
+        <label>Recruiter email (optional)<input type="email" name="email" placeholder="recruiter@company.example" maxLength={254} /></label>
         <label className="full-width">Original job URL (optional)<input type="url" name="url" placeholder="https://careers.company.example/job" defaultValue={link} maxLength={2048} /></label>
         <label className="full-width">Job description *<textarea name="description" rows={4} placeholder="Paste the full responsibilities, requirements and skills here." required maxLength={30000} /></label>
       </div>

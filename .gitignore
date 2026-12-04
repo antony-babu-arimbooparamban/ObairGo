@@ -24,3 +24,6 @@ storage/
 *.download
 *.download.css
 .test-artifacts/
+
+# Local Claude Code preview configuration
+.claude/

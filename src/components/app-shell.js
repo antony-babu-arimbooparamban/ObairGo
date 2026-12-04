@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { Brand, Icon } from './ui/icon';
 import { Dialog } from './ui/dialog';
 import { useWorkspace } from './workspace-provider';
@@ -11,7 +11,11 @@ const navigation = [['Dashboard','imgIcon','/dashboard'],['Jobs','imgIcon1','/jo
 
 export function AppShell({ children }) {
   const pathname = usePathname();
-  const { state, update } = useWorkspace();
+  const { state, update, ready } = useWorkspace();
+  const router = useRouter();
+  // A new workspace goes straight to onboarding (D17).
+  const needsSetup = ready && !state.onboarded;
+  useEffect(() => { if (needsSetup) router.replace('/onboarding'); }, [needsSetup, router]);
   const [menu, setMenu] = useState(false);
   const [appearance, setAppearance] = useState(false);
   const { theme } = state.preferences;
@@ -21,7 +25,7 @@ export function AppShell({ children }) {
   return <div className="app-shell">
     <a href="#main-content" className="skip-link">Skip to content</a>
     <aside className="sidebar" aria-label="Workspace sidebar"><Link href="/" className="brand-link"><Brand/></Link>{nav}<div className="sidebar-footer"><button className="appearance-button" onClick={() => setAppearance(true)} title="Appearance"><Icon name="imgIconSun" size={18}/><span>{theme[0].toUpperCase()+theme.slice(1)} appearance</span></button><Link href="/profile" className={`profile-summary ${pathname==='/profile'?'profile-active':''}`}><span className="avatar">{initials}</span><span className="profile-copy"><strong>{state.profile.name || 'Your profile'}</strong><small>Your profile</small></span></Link></div></aside>
-    <div className="app-body"><header className="mobile-header"><button className="text-button" onClick={() => setMenu(true)} aria-haspopup="dialog">Menu</button><Link href="/"><Brand/></Link><Link href="/profile" className="avatar" aria-label="Your profile">{initials}</Link></header>{children}</div>
+    <div className="app-body"><header className="mobile-header"><button className="text-button" onClick={() => setMenu(true)} aria-haspopup="dialog">Menu</button><Link href="/"><Brand/></Link><Link href="/profile" className="avatar" aria-label="Your profile">{initials}</Link></header>{needsSetup ? null : children}</div>
     {menu && <Dialog title="Your workspace" className="navigation-dialog" onClose={()=>setMenu(false)}>{nav}<Link className="appearance-button" href="/profile" onClick={()=>setMenu(false)}>Your profile</Link><Link className="appearance-button" href="/appearance" onClick={()=>setMenu(false)}>Appearance</Link><Link className="appearance-button" href="/" onClick={()=>setMenu(false)}>Home</Link></Dialog>}
     {appearance && <Dialog title="Appearance" className="appearance-dialog" onClose={()=>setAppearance(false)}><p className="muted">Choose a comfortable theme. System follows your device.</p><fieldset className="theme-options"><legend>Theme</legend>{['light','dark','system'].map(value=><label key={value} className={theme===value?'selected':''}><input type="radio" name="theme" value={value} checked={theme===value} onChange={()=>changeTheme(value)}/><span>{value[0].toUpperCase()+value.slice(1)}</span></label>)}</fieldset><Link className="button button-secondary" href="/appearance" onClick={()=>setAppearance(false)}>All appearance settings</Link></Dialog>}
   </div>;
