@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyWorkspace,hydrateWorkspace,addWorkspaceJob,changeStage,removeWorkspaceJob,saveDocumentVersion,safeServerUrl,safeDatabaseUri,workspaceStats,weeklyActivity} from '../src/lib/workspace.js';
+import {emptyWorkspace,hydrateWorkspace,addWorkspaceJob,changeStage,removeWorkspaceJob,saveDocumentVersion,safeServerUrl,workspaceStats,weeklyActivity} from '../src/lib/workspace.js';
 import {mailDraftUrl} from '../src/lib/client-files.js';
 const at='2026-12-03T12:00:00.000Z';
 const input={role:'Engineer',company:'Example',description:'Build accessible React applications.'};
@@ -75,7 +75,7 @@ test('older drafts migrate with fields required by the Jobs workspace',()=>{
 });
 test('connector definitions and mail links reject credentials and header injection',()=>{
  assert.equal(safeServerUrl('https://user:secret@tools.example/mcp'),'');assert.equal(safeServerUrl('https://tools.example/mcp?token=secret'),'');
- assert.equal(safeServerUrl('http://tools.example'),'');assert.equal(safeDatabaseUri('mongodb://localhost:27017/obairgo'),'mongodb://localhost:27017/obairgo');
+ assert.equal(safeServerUrl("http://tools.example"),"");
  assert.equal(mailDraftUrl('test@example.com\r\nBcc:other@example.com','Test','Hello'),'');
  assert.ok(mailDraftUrl('test@example.com','Subject & detail','Hello\nWorld').includes('Subject%20%26%20detail'));
 });

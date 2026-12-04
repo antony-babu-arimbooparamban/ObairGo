@@ -1,16 +1,46 @@
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
-const base=process.env.OBAIRGO_TEST_URL||'http://127.0.0.1:3000';
+import {MongoClient} from 'mongodb';
+
+// The check runs its own server with a throw-away database (obairgo_e2e_*) and build folder,
+// so your workspace in the obairgo database is never touched. OBAIRGO_TEST_URL uses a running server instead.
 const output=process.env.OBAIRGO_TEST_OUTPUT||'/tmp/obairgo-ui-checks';
+const dbName=`obairgo_e2e_${randomBytes(4).toString('hex')}`;
+let server=null;let base=process.env.OBAIRGO_TEST_URL;
+if(!base){
+ const port=3100;base=`http://127.0.0.1:${port}`;
+ server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,MONGODB_URI:`mongodb://127.0.0.1:27017/${dbName}`,OBAIRGO_SECRET_KEY:randomBytes(32).toString('base64'),OBAIRGO_DIST_DIR:'.next-e2e'},stdio:['ignore','pipe','pipe']});
+ let log='';server.stdout.on('data',d=>log+=d);server.stderr.on('data',d=>log+=d);
+ const started=Date.now();
+ while(true){
+  try{if((await fetch(base+'/api/health')).ok)break;}catch{/* Not ready yet. */}
+  if(Date.now()-started>120000||server.exitCode!==null)throw new Error(`The test server did not start.\n${log}`);
+  await new Promise(r=>setTimeout(r,1000));
+ }
+}
+async function cleanUp(){
+ if(server){server.kill();const client=new MongoClient('mongodb://127.0.0.1:27017');await client.connect();await client.db(dbName).dropDatabase();await client.close();}
+}
 const browser=await chromium.launch({channel:'chrome'});
 const context=await browser.newContext({viewport:{width:1664,height:1273}});
 const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await mkdir(output,{recursive:true});
+// Waits until the workspace has been saved to MongoDB.
+const saved=()=>page.waitForFunction(()=>document.documentElement.dataset.saving==='saved');
 try {
+ // A cold development server reloads pages while it compiles; visit them once first (these visits only read).
+ for(const route of ['/','/dashboard','/onboarding','/connectors']){await page.goto(base+route,{waitUntil:'networkidle',timeout:120000});await page.waitForTimeout(1500);}
+ // D37: a workspace an earlier version kept in this browser moves into the empty database once.
+ await page.goto(base+'/',{waitUntil:'networkidle'});
+ await page.evaluate(()=>localStorage.setItem('obairgo.workspace.v2',JSON.stringify({version:2,jobs:[],documents:[],profile:{},profileSaved:false,onboarded:false,preferences:{theme:'light',accent:'violet',motion:'system'},servers:[],resume:null})));
  // A new workspace is empty and goes to onboarding first (D17).
  await page.goto(base+'/dashboard');await page.waitForURL(/\/onboarding$/);
- await page.getByRole('button',{name:'Skip setup for now'}).click();await page.waitForURL(/\/dashboard$/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('obairgo.workspace.v2')),null);
+ assert.equal(await page.locator('html').getAttribute('data-accent'),'violet');
+ await page.getByRole('button',{name:'Skip setup for now'}).click();await page.waitForURL(/\/dashboard$/);await saved();
  await page.getByRole('heading',{name:'No jobs yet'}).waitFor();
  for(const [route,heading] of [['/','From a job link'],['/dashboard','Good (morning|afternoon|evening)|Hello'],['/jobs','Jobs'],['/applications','Your application library'],['/connectors','Connectors'],['/profile','Your profile'],['/appearance','Make ObairGo yours'],['/onboarding','Let’s get your']]){
   await page.goto(base+route,{waitUntil:'networkidle'});
@@ -28,18 +58,26 @@ try {
  await page.getByRole('button',{name:'Save job only'}).click();
  await page.getByRole('heading',{name:'Browser test engineer',exact:true}).waitFor();
  await page.getByLabel('Application stage',{exact:true}).selectOption('Interview');
- await page.reload();await page.getByRole('button',{name:/Browser test engineer/}).click();
+ await saved();await page.reload();await page.getByRole('button',{name:/Browser test engineer/}).click();
  assert.equal(await page.getByLabel('Application stage',{exact:true}).inputValue(),'Interview');
  await page.getByRole('textbox',{name:'Search your jobs'}).fill('no matching company');
  await page.getByRole('heading',{name:'No jobs found'}).waitFor();
  await page.getByRole('button',{name:'Clear filters',exact:true}).click();
  // Document generation needs AI, so the editor is checked with a draft stored for the job created above.
- const docId=await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('obairgo.workspace.v2'));const job=s.jobs[0];const at=new Date().toISOString();s.documents.push({id:'browser-email',jobId:job.id,type:'Email draft',text:'Hello',subject:'Hi',recipient:'',version:1,versions:[{version:1,text:'Hello',at}],updatedAt:at});localStorage.setItem('obairgo.workspace.v2',JSON.stringify(s));return 'browser-email';});
+ const docId=await page.evaluate(async()=>{const {workspace}=await fetch('/api/workspace').then(r=>r.json());const at=new Date().toISOString();const doc={id:'browser-email',jobId:workspace.jobs[0].id,type:'Email draft',text:'Hello',subject:'Hi',recipient:'',version:1,versions:[{version:1,text:'Hello',at}],updatedAt:at};const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({upsertDocuments:[doc],documentOrder:['browser-email']})});if(!r.ok)throw new Error('Could not add the test document');return doc.id;});
  await page.goto(base+'/documents/'+docId);
  await page.getByRole('textbox',{name:'Email subject'}).fill('Browser verified subject');
  await page.getByRole('button',{name:'Save draft',exact:true}).click();
- await page.reload();assert.equal(await page.getByRole('textbox',{name:'Email subject'}).inputValue(),'Browser verified subject');
- await page.goto(base+'/appearance');await page.getByRole('radio',{name:/Dark/}).check();await page.getByRole('button',{name:'Save appearance'}).click();
+ await saved();await page.reload();assert.equal(await page.getByRole('textbox',{name:'Email subject'}).inputValue(),'Browser verified subject');
+ // Connectors: a rejected key is never saved; the monthly limit is saved in MongoDB.
+ await page.goto(base+'/connectors');
+ await page.getByRole('heading',{name:'Usage and limits'}).waitFor();
+ await page.getByLabel('Monthly limit in US dollars').fill('5');await page.getByRole('button',{name:'Save limit'}).click();
+ await page.getByText('of $5.00').waitFor();
+ const keyCheck=await page.evaluate(async()=>{const r=await fetch('/api/ai/providers/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({apiKey:'short'})});const status=await fetch('/api/ai').then(r=>r.json());return [r.status,status.providers.every(p=>!p.connected)];});
+ assert.deepEqual(keyCheck,[400,true]);
+ assert.equal(await page.evaluate(async()=>(await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'text/plain'},body:'{}'})).status),415);
+ await page.goto(base+'/appearance');await page.getByRole('radio',{name:/Dark/}).check();await page.getByRole('button',{name:'Save appearance'}).click();await saved();
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
  await page.setViewportSize({width:390,height:844});
  for(const route of ['/','/dashboard','/jobs','/applications','/connectors','/profile','/appearance','/onboarding','/onboarding/upload','/documents/browser-email']){
@@ -49,5 +87,5 @@ try {
  }
  await page.goto(base+'/dashboard');await page.getByRole('button',{name:'Menu',exact:true}).click();
  await page.getByRole('dialog',{name:'Your workspace'}).waitFor();await page.keyboard.press('Escape');assert.equal(await page.getByRole('dialog').count(),0);
- assert.deepEqual(errors,[]);console.log('Workspace routes, local persistence, document editing, themes, original assets and mobile checks passed.');
-}finally{await context.close();await browser.close();}
+ assert.deepEqual(errors,[]);console.log('Migration, MongoDB persistence, connectors, document editing, themes, original assets and mobile checks passed.');
+}finally{await context.close();await browser.close();await cleanUp();}

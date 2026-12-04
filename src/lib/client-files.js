@@ -8,8 +8,8 @@ export function downloadText(filename, content, type = 'text/plain;charset=utf-8
 }
 export function exportWorkspace(state) {
   // Secrets are never part of this frontend state, but build the export from an explicit allowlist.
-  const { version, jobs, documents, profile, profileSaved, preferences, servers, database, resume } = state;
-  downloadText('ObairGo-backup.json', JSON.stringify({ version, jobs, documents, profile, profileSaved, preferences, servers, database, resume }, null, 2), 'application/json');
+  const { version, jobs, documents, profile, profileSaved, preferences, servers, resume } = state;
+  downloadText('ObairGo-backup.json', JSON.stringify({ version, jobs, documents, profile, profileSaved, preferences, servers, resume }, null, 2), 'application/json');
 }
 export function mailDraftUrl(recipient, subject, body) {
   if (!/^[^\s@?&#\r\n]+@[^\s@?&#\r\n]+\.[^\s@?&#\r\n]+$/.test(recipient || '')) return '';

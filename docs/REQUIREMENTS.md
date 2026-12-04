@@ -20,7 +20,7 @@ ObairGo is an open-source, AI-driven job portal. The user brings their own AI ke
 ### 1.1 Connect an AI provider (required)
 - In the profile/settings, the user connects **ChatGPT (OpenAI)** or **Claude (Anthropic)**, or both. Only these two for now; the code keeps providers pluggable so more can be added later.
 - Each provider shows a link to where the user can create a key, a field for the API key/token, and a **Test connection** button.
-- Keys are stored **encrypted in the local MongoDB**; the encryption key lives in `.env`.
+- Keys are stored **encrypted in the local MongoDB**; the encryption key lives in `.env.local`, created automatically on the first run (D36).
 - ObairGo sets a **default model per task**: a cheaper model for parsing and extraction, a stronger one for writing resumes and letters. The user can override each.
 - **Cost:** show an estimated cost before each generation and warn when usage nears the user's monthly limit. Never block on its own.
 - Nothing AI-powered runs until at least one provider is connected, so this step is part of onboarding.

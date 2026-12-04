@@ -1,6 +1,6 @@
-# Frontend implementation
+# Implementation
 
-Updated 2026-12-04. The complete frontend page set is coded from the Figma references. The production build, 14 unit tests and the browser check pass. Since 2026-12-04 the workspace starts empty (D17), app page titles are 28 px (D15) and all original Figma assets are present.
+Updated 2026-12-04. The complete frontend page set is coded from the Figma references, and the local backend (MongoDB, API routes, encrypted API keys, per-task models, usage and limits) is in place. The production build, 30 unit tests and the browser check pass. Since 2026-12-04 the workspace starts empty (D17), app page titles are 28 px (D15) and all original Figma assets are present.
 
 ## Pages and working local behavior
 
@@ -11,30 +11,64 @@ Updated 2026-12-04. The complete frontend page set is coded from the Figma refer
 | `/jobs` | Search/filter, job selection, manual entry, stage tracking, description, related files and activity; removal cascades documents. The match ring fills to the job's score (CSS conic gradient) |
 | `/applications` | Search, file-type/stage filters, sorting, selection and JSON bundle export |
 | `/documents/[id]` | Resume/letter text editing, email composer, save/restore version history, TXT download, print/PDF and user-initiated mail app handoff |
-| `/connectors` | Ephemeral provider-key inputs, model choice, honest unavailable test states, HTTPS MCP definitions, local database URI preference and workspace backup |
+| `/connectors` | Provider cards (save and test key, test again, remove key), models for each task, usage and monthly limit, HTTPS MCP definitions, database status with Test connection, and workspace backup |
 | `/connections` | Redirect to `/connectors` |
 | `/profile` | Editable profile, badges for what the user added or edited, review confirmation and local save |
 | `/appearance` | Light/Dark/System, accent and reduced-motion preferences |
 | `/onboarding` | Welcome, with "Skip setup for now". App pages redirect here until setup is finished or skipped |
-| `/onboarding/connect` | Provider setup preview with clear backend limitation |
+| `/onboarding/connect` | The same provider cards as Connectors: keys are tested and saved encrypted |
 | `/onboarding/upload` | PDF/DOCX selection, 10 MB validation, or continue to enter details by hand |
 | `/onboarding/review` | Reviewed profile save and Dashboard handoff |
 
 The root now serves Home instead of redirecting to Dashboard. The sidebar and mobile drawer link to implemented destinations. Documents activate Applications in the shared shell. Editing documents/profile warns about unsaved changes when leaving through links or closing the tab.
 
-## Persistence and scope
+## Persistence (local MongoDB, D35)
 
-`obairgo.workspace.v2` holds jobs, documents and their latest 20 versions, profile, preferences, nonsecret connector definitions and resume metadata in localStorage. Legacy Dashboard drafts migrate. Corrupt or missing storage starts an empty workspace. Storage failure keeps session changes and shows a warning. This is single-browser storage, not a database or multi-tab synchronization service.
+The server connects to `mongodb://127.0.0.1:27017/obairgo`, or to `MONGODB_URI` from `.env.local` (localhost addresses only). When MongoDB is not reachable, workspace pages show a "Start MongoDB" screen with the start command for macOS, Linux and Windows and a Try again button; Home still works.
+
+| Collection | Holds |
+| --- | --- |
+| `settings` | `workspace`: onboarding, preferences, MCP definitions, resume metadata, job and document order. `ai`: model per task, monthly limit |
+| `profile` | The single profile (`_id: "me"`) |
+| `jobs`, `documents` | One record per job and per document (with its latest 20 versions); removing a job removes its documents |
+| `providers` | One record per AI provider: encrypted key, last four characters, live model list, OpenAI prices typed by the user |
+| `usage` | One record per AI call: task, model, tokens, estimated cost, month |
+
+`WorkspaceProvider` loads `GET /api/workspace`. Each change is compared with the last saved copy (`workspaceDiff` in `src/lib/workspace.js`), and only the difference is sent to `POST /api/workspace`, 150 ms after the last edit. Failed saves stay on the page and retry with backoff; leaving the page while a save is pending asks first, and closing it sends the pending change with a keepalive request. The server sanitizes every value again and enforces the 200-job and 200-document limits. Only the theme is cached in localStorage so the page does not flash.
+
+**Browser migration (D37).** When the database has no workspace yet and the browser still has `obairgo.workspace.v2`, it is imported once (`POST /api/workspace/import`). The browser copy is removed only after the server confirms.
+
+### API
+
+| Route | Methods |
+| --- | --- |
+| `/api/health` | `GET` database status |
+| `/api/workspace` | `GET` load, `POST` save changes |
+| `/api/workspace/import` | `POST` one-time browser import (409 if the database already has a workspace) |
+| `/api/ai` | `GET` provider status and task models, `PATCH` task models and OpenAI prices |
+| `/api/ai/providers/[id]` | `POST` save and test a key (or test the saved key), `DELETE` remove the key |
+| `/api/ai/usage` | `GET` this month's usage, `PUT` monthly limit |
+
+Every route accepts only localhost `Host` headers (DNS rebinding protection), rejects requests from other origins, and requires `application/json` for writes, so other websites cannot call it. No CORS headers are sent.
+
+### API keys and AI (D18–D21, D36–D41)
+
+- **Encryption:** AES-256-GCM with a random IV and the provider id as associated data (`src/lib/server/secret.js`). The key is `OBAIRGO_SECRET_KEY`, created in `.env.local` (mode 600) by `src/instrumentation.js` on the first start. The browser only receives `••••` plus the last four characters.
+- **Key test:** a pasted key is tested by listing the provider's models (no tokens used). It is saved only if the test works. Errors are explained: wrong key, no API credit (with a note that chat plans do not include API use), missing permission, rate limit, no connection.
+- **Models (D19, D38, D39):** the lists come from the provider. Tasks: Reading and analysis (default `claude-haiku-5-5`) and Writing (default `claude-opus-5-5`). A choice falls back to the default if its provider is removed.
+- **Calls:** `src/lib/server/ai-providers.js` uses the official SDKs. Anthropic requests stream, send `effort` only to models that support it, and on Opus 5.5, Sonnet 5.5 and Fable use server-side fallbacks so a declined request is retried on the recommended model. OpenAI uses the Responses API.
+- **Cost (D21, D40, D41):** Anthropic prices are in `src/lib/ai-catalog.js` (checked 2026-11-03); OpenAI prices are typed per model. `runAiTask` records every call in `usage`; `estimateTask` counts input tokens before a call. The monthly limit is optional, warns at 80% and over 100%, and never blocks.
+- Not used by any feature yet: resume parsing and generation will call `estimateTask` and `runAiTask`.
 
 A new workspace is empty: no profile, jobs, documents or scores (D17). Design examples that earlier versions stored (`sample: true` jobs, documents and resume, and the unsaved fictional profile) are dropped when the workspace loads; the user's own records stay. The fictional jobs now live only in `src/lib/home-preview.js`, for the Home page illustration. Manual jobs remain unanalysed, without generated files. Every count and the chart come from the user's own records.
 
-AI calls, encrypted key storage, resume extraction, live job-board search, MongoDB operations, automatic generation and DOCX conversion are not implemented. Provider tests clear ephemeral key inputs and explain that no connection was made. Keys are never saved or sent. Resume selection retains only a filename/size, not file contents, and never pretends parsing completed. MCP definitions and the local database URI are preferences, not verified connections.
+Resume extraction and parsing, job-link fetching, matching, generation, live job-board search and DOCX conversion are not implemented. Resume selection retains only a filename/size, not file contents (files will go into GridFS, D42), and never pretends parsing completed. MCP definitions are preferences, not verified connections.
 
 TXT and JSON downloads are native browser exports. Print/save-PDF uses the browser print dialog. Mail handoff fills recipient/subject/body only; the user attaches files and chooses to send in their mail client. Exports include personal profile and application text. No email is sent by this application.
 
 ## Run and validate
 
-Use Node.js 20.9 or newer:
+Use Node.js 22 or newer (`nvm use` reads `.nvmrc`) and start MongoDB first:
 
 ```sh
 npm install
@@ -45,9 +79,9 @@ npm run build
 npm run dev
 ```
 
-Open http://127.0.0.1:3000. With the server running and Chrome installed, run `npm run test:browser` in another terminal. The browser script covers page routes, original asset loading, manual job/stage persistence, email edits, appearance, mobile overflow and drawer dismissal; it saves screenshots under `/tmp/obairgo-ui-checks` (or `OBAIRGO_TEST_OUTPUT`). It starts from an empty workspace, skips onboarding, and checks the document editor with a draft it stores for its test job. **Passed on 2026-12-04.**
+Open http://127.0.0.1:3000. With MongoDB running and Chrome installed, run `npm run test:browser`. It starts its own `next dev` on port 3100 with a temporary `obairgo_e2e_*` database, a random secret key and a separate build folder (`.next-e2e`), and removes the database afterwards; set `OBAIRGO_TEST_URL` to test a server you already started. It covers the browser-data migration, page routes, original asset loading, manual job/stage persistence, email edits, appearance, Connectors (limit, invalid key not saved, non-JSON writes refused), mobile overflow and drawer dismissal; it saves screenshots under `/tmp/obairgo-ui-checks` (or `OBAIRGO_TEST_OUTPUT`). **Passed on 2026-12-04.**
 
-Completed here: production build with all routes and **14 unit tests** covering validation/URL deduplication, the empty first run, job persistence/stages, cascade removal, email version metadata, history retention, defensive hydration, dropping stored design examples, the weekly activity chart, legacy migration, connector URL restrictions and mail encoding.
+Completed here: production build with all routes (API routes are dynamic) and **30 unit tests**. Workspace tests cover validation/URL deduplication, the empty first run, job persistence/stages, cascade removal, email version metadata, history retention, defensive hydration, the weekly chart, legacy migration, connector URL restrictions and mail encoding. Backend tests cover encryption and the secret-key file, cost estimates and limits, the change diff, the MongoDB address check, the request guard, sync and import against a temporary `obairgo_test_*` database, and connecting, choosing models, running a task and recording usage with fake providers (no real API calls).
 
 Assets: `npm run assets:check` reports all 321 original Figma SVGs and the Inter font present (downloaded 2026-12-04). Checked in the browser on 2026-12-04 at 1440 px and 375 px, Light and Dark: no broken images, no horizontal overflow, app titles 28 px.
 
@@ -69,7 +103,7 @@ File: `HJJKUUIRrCk6Wpf1u6iXbo`. Full high-fidelity child contexts were fetched w
 
 `scripts/figma-assets.json` lists 321 original SVG exports. The downloader preserves SVG contents and records intrinsic geometry in `public/figma/geometry.json`; it also retrieves the Inter variable font and OFL license. Runtime references use local files exclusively. Temporary source URLs may expire; refresh them from Figma rather than substituting or redrawing assets. Home's product preview is native markup rather than a screenshot.
 
-No remote push or deployment was performed. Repository metadata write restrictions previously blocked commits; source files remain available in the working tree.
+No remote push or deployment was performed; work is committed locally only (D34).
 
 ## Typography refinement
 

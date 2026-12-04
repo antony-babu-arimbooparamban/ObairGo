@@ -6,7 +6,7 @@
 
 *Obair* means "work". ObairGo gets you from a job link to a ready-to-send application.
 
-`Status: 🛠️ Frontend workspace implemented — integrations pending`
+`Status: 🛠️ Frontend and local backend implemented — AI features pending`
 
 </div>
 
@@ -14,20 +14,37 @@
 
 ## Run locally
 
-```sh
-npm install
-npm run assets:download
-npm run assets:check
-npm run dev
-```
+You need **Node.js 22 or newer** and **MongoDB Community Server** running on this computer.
 
-Open [Home](http://127.0.0.1:3000) or [Dashboard](http://127.0.0.1:3000/dashboard). Use Node.js 20.9 or newer.
+1. Start MongoDB. On macOS with Homebrew:
 
-Implemented pages: Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. Navigation, manual job entry, search and filters, stage tracking, profile editing, document versions, TXT/JSON downloads, browser PDF printing and preferences work through a shared browser-local workspace. A new workspace starts empty and opens onboarding; nothing is pre-filled.
+   ```sh
+   brew services start mongodb-community
+   ```
 
-**Production build, 14 unit tests and the browser check (`npm run test:browser`) pass.** AI, resume parsing, live board search and MongoDB are pending. API keys are not saved or sent; connector test buttons explain the missing backend. Resume selection saves metadata only. Browser storage is single-user and local to this browser; exports contain your profile and application text.
+   On Linux: `sudo systemctl start mongod`. On Windows, start the MongoDB service from Services.
 
-All 321 original Figma SVGs are present. Typography uses Inter throughout, in the app and in the Figma file; app page titles are 28 px. The Inter variable font and its OFL license are included locally. To re-run the browser check, start `npm run dev`, then run `npm run test:browser`. See [implementation status and checks](docs/IMPLEMENTATION.md).
+2. Install and run ObairGo:
+
+   ```sh
+   nvm use
+   npm install
+   npm run assets:download
+   npm run assets:check
+   npm run dev
+   ```
+
+Open [Home](http://127.0.0.1:3000) or [Dashboard](http://127.0.0.1:3000/dashboard). Data goes into the local database `obairgo`. To use another local database, set `MONGODB_URI` in `.env.local` (only localhost addresses are accepted).
+
+On the first start ObairGo creates `.env.local` with `OBAIRGO_SECRET_KEY`, the key that encrypts your API keys. Keep a copy of it: without it, saved API keys cannot be read and must be pasted again. The file is git-ignored.
+
+Implemented pages: Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. Navigation, manual job entry, search and filters, stage tracking, profile editing, document versions, TXT/JSON downloads, browser PDF printing and preferences work and are saved in MongoDB. A new workspace starts empty and opens onboarding; nothing is pre-filled. Data from an earlier browser-only version moves into the database once, automatically.
+
+Connectors: paste an OpenAI or Anthropic API key; ObairGo tests it by listing your models and saves it encrypted only if it works. Choose a model for reading (default Claude Haiku 5.5, the cheapest good option) and for writing (default Claude Opus 5.5). **Usage and limits** shows this month's estimated spend and lets you set a monthly limit that warns at 80%. API usage is billed by the provider and is separate from ChatGPT or Claude free, Plus and Pro plans.
+
+**Production build, 30 unit tests and the browser check (`npm run test:browser`) pass.** Resume parsing, job matching, AI generation and live board search are next. Exports contain your profile and application text.
+
+All 321 original Figma SVGs are present. Typography uses Inter throughout, in the app and in the Figma file; app page titles are 28 px. The Inter variable font and its OFL license are included locally. `npm run test:browser` starts its own server with a temporary database and removes it afterwards. See [implementation status and checks](docs/IMPLEMENTATION.md).
 
 ## Why ObairGo?
 
@@ -54,10 +71,12 @@ Job hunting means rewriting the same resume over and over, guessing which keywor
 - [ ] Final design refinements and sign-off
 
 ### Phase 1: AI profile
-- [ ] Connect ChatGPT and/or Claude with your own API key (required)
+- [x] Local MongoDB storage, with a one-time move of earlier browser data
+- [x] Connect ChatGPT and/or Claude with your own API key: tested, stored encrypted, models listed live
+- [x] Choose a model per task; see estimated usage and set a monthly limit
 - [ ] Upload a resume (PDF/DOCX) and parse it into profile fields
 - [ ] AI fills fields the parser missed, with clear "from resume / AI-filled / empty" labels
-- [ ] Review and save the profile to local MongoDB
+- [x] Review and save the profile to local MongoDB
 
 ### Phase 2: Job match and tailored applications
 - [ ] Add a job by pasting its link, with a manual job-description fallback if the link cannot be read
@@ -79,8 +98,8 @@ The complete editable design draft is ready for review: **17 core desktop screen
 
 | Layer | Choice |
 | --- | --- |
-| App | Next.js (JavaScript), single-user, runs locally |
-| Database | MongoDB (local) |
+| App | Next.js (JavaScript), single-user, runs locally on Node.js 22+ |
+| Database | MongoDB (local), official Node.js driver |
 | AI | OpenAI and Anthropic APIs, with the user's own keys |
 | Job search | Apify, via MCP |
 | Design | Figma |

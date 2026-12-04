@@ -1,0 +1,95 @@
+import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
+import { providers } from '../ai-catalog.js';
+
+// One adapter per provider (D18). Each lists the models a key can use (D39) and runs one request.
+// Adding a provider means adding an adapter here and an entry in ai-catalog.js.
+
+export class ProviderError extends Error {
+  constructor(message, code = 'provider-error') { super(message); this.code = code; }
+}
+
+// Anthropic re-runs a declined request on its recommended model for these (server-side fallbacks).
+const fallbackModels = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5']);
+
+// Turns SDK errors into messages a person can act on. Connection errors are checked first:
+// in both SDKs APIConnectionError is a subclass of APIError.
+function friendlyError(sdk, providerId, err) {
+  const name = providers[providerId].name;
+  if (err instanceof ProviderError) return err;
+  if (err instanceof sdk.APIConnectionError) return new ProviderError(`Could not reach ${name}. Check your internet connection and try again.`, 'connection');
+  if (err instanceof sdk.AuthenticationError) return new ProviderError(`${name} rejected this API key. Check that you copied the whole key.`, 'auth');
+  const noCredit = (sdk.PaymentRequiredError && err instanceof sdk.PaymentRequiredError) || err?.code === 'insufficient_quota';
+  if (noCredit) return new ProviderError(`Your ${name} account has no API credit. Add credit in the ${name} billing page. API usage is billed separately from ChatGPT Plus, Claude Pro and other chat plans.`, 'billing');
+  if (err instanceof sdk.PermissionDeniedError) return new ProviderError(`This ${name} key is not allowed to do this. Check the key's permissions in the ${name} console.`, 'permission');
+  if (err instanceof sdk.NotFoundError) return new ProviderError(`${name} does not offer this model to your key. Choose another model in Connectors.`, 'model');
+  if (err instanceof sdk.RateLimitError) return new ProviderError(`${name} rate limit reached. Wait a minute and try again.`, 'rate-limit');
+  if (err instanceof sdk.APIError) return new ProviderError(`${name} returned an error${err.status ? ` (${err.status})` : ''}. Try again in a moment.`, 'api');
+  return new ProviderError(`${name} request failed: ${err?.message || 'unknown error'}`);
+}
+
+export const anthropicAdapter = {
+  async listModels(apiKey) {
+    const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 20_000 });
+    try {
+      const models = [];
+      for await (const model of client.models.list()) models.push({ id: model.id, name: model.display_name || model.id, effort: model.capabilities?.effort?.supported === true });
+      return models;
+    } catch (err) { throw friendlyError(Anthropic, 'anthropic', err); }
+  },
+  async countTokens(apiKey, { model, system, prompt }) {
+    const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 20_000 });
+    try { return (await client.messages.countTokens({ model, system, messages: [{ role: 'user', content: prompt }] })).input_tokens; }
+    catch (err) { throw friendlyError(Anthropic, 'anthropic', err); }
+  },
+  async generate(apiKey, { model, system, prompt, maxTokens, effort }) {
+    const client = new Anthropic({ apiKey, maxRetries: 2 });
+    // Thinking is left to the model's default (adaptive on current models); effort is sent only where the model supports it.
+    const body = { model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }], ...(effort ? { output_config: { effort } } : {}) };
+    try {
+      // Streaming avoids HTTP timeouts on long writing tasks.
+      const message = fallbackModels.has(model)
+        ? await client.beta.messages.stream({ ...body, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage()
+        : await client.messages.stream(body).finalMessage();
+      if (message.stop_reason === 'refusal') throw new ProviderError('The model declined this request. Edit the content and try again.', 'refusal');
+      const usage = message.usage || {};
+      return {
+        text: message.content.filter(block => block.type === 'text').map(block => block.text).join(''),
+        model: message.model,
+        truncated: message.stop_reason === 'max_tokens',
+        usage: { inputTokens: usage.input_tokens || 0, outputTokens: usage.output_tokens || 0, cacheWriteTokens: usage.cache_creation_input_tokens || 0, cacheReadTokens: usage.cache_read_input_tokens || 0 },
+      };
+    } catch (err) { throw friendlyError(Anthropic, 'anthropic', err); }
+  },
+};
+
+// Model families that cannot write text (embeddings, speech, images, moderation) are left out of the list.
+const nonTextModel = /(embedding|tts|whisper|dall-e|moderation|transcribe|audio|realtime|image|sora)/i;
+
+export const openaiAdapter = {
+  async listModels(apiKey) {
+    const client = new OpenAI({ apiKey, maxRetries: 1, timeout: 20_000 });
+    try {
+      const models = [];
+      for await (const model of client.models.list()) if (!nonTextModel.test(model.id)) models.push({ id: model.id, name: model.id, effort: false });
+      return models.sort((a, b) => a.id.localeCompare(b.id));
+    } catch (err) { throw friendlyError(OpenAI, 'openai', err); }
+  },
+  // OpenAI has no token counting endpoint; about four characters per token is a usual estimate.
+  async countTokens(_apiKey, { system, prompt }) { return Math.ceil(((system || '').length + prompt.length) / 4); },
+  async generate(apiKey, { model, system, prompt, maxTokens }) {
+    const client = new OpenAI({ apiKey, maxRetries: 2 });
+    try {
+      const response = await client.responses.create({ model, instructions: system, input: prompt, max_output_tokens: maxTokens });
+      const usage = response.usage || {};
+      return {
+        text: response.output_text || '',
+        model: response.model || model,
+        truncated: response.status === 'incomplete',
+        usage: { inputTokens: (usage.input_tokens || 0) - (usage.input_tokens_details?.cached_tokens || 0), outputTokens: usage.output_tokens || 0, cacheWriteTokens: 0, cacheReadTokens: usage.input_tokens_details?.cached_tokens || 0 },
+      };
+    } catch (err) { throw friendlyError(OpenAI, 'openai', err); }
+  },
+};
+
+export const adapters = { anthropic: anthropicAdapter, openai: openaiAdapter };

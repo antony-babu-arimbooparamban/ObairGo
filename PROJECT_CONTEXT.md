@@ -12,10 +12,10 @@
 
 | | |
 | --- | --- |
-| **Stage** | Frontend done, backend not started. Design ~95%, frontend UI ~85%, backend/AI/database 0%; whole product roughly 35–40%. |
-| **Working on** | UI fixes done (2026-12-04): 28 px app titles, empty first run with onboarding, all Figma icons present, a working match ring, Figma switched to Inter. |
-| **Next** | Owner names the next priority. Remaining order: backend (MongoDB, API routes, encrypted keys, OpenAI/Anthropic) → resume parsing → job match and generation → Apify. |
-| **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, all code committed as of `3a51da0`, not pushed anywhere; public only when the whole project is complete, D34) |
+| **Stage** | Frontend done; **backend foundation done** (2026-12-04): local MongoDB, API routes, encrypted API keys, provider connection test, per-task models, usage tracking and limits. Design ~95%, frontend UI ~90%, backend ~35% (no AI features yet: resume parsing, matching, generation, Apify); whole product roughly 50%. |
+| **Working on** | Backend phase 1 finished and committed. The workspace now lives in MongoDB; browser data migrates once. |
+| **Next** | Resume parsing (D22–D24, files in GridFS D42) → job match and generation (D25–D28) → Apify (D29–D32). Owner confirms the order. |
+| **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, all work committed, not pushed anywhere; public only when the whole project is complete, D34). **Node.js 22** (`.nvmrc`; run `nvm use`). |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
 
 ---
@@ -123,6 +123,20 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | D32 | **25 results per Apify search.** | Q28. |
 | D33 | **MongoDB: local install only.** README gives local install steps; no Docker or Atlas instructions. | Q29 → B. |
 | D34 | **Make the GitHub repo public only when the whole project is complete.** | Q30 → C. Still no push without the owner's explicit OK. |
+
+**Round 3 answers (owner, 2026-12-04).** Asked before building the backend; Q-numbers refer to §10.
+
+| # | Decision | Notes |
+| --- | --- | --- |
+| D35 | **MongoDB is required.** When it is not reachable, workspace pages show a "Start MongoDB" screen with the start command and Try again. No browser-storage fallback. | Q33 → A. The public Home page still works without it. |
+| D36 | **The encryption key is created automatically** on the first run: `OBAIRGO_SECRET_KEY` (32 random bytes, base64) is appended to `.env.local` (git-ignored, file mode 600). Losing it means pasting API keys again. | Q34 → A. Refines D20 (`.env.local`, not `.env`). |
+| D37 | **Browser data moves into MongoDB once**, automatically, the first time an empty database is opened. The browser copy is deleted only after the database confirms the import. | Q35 → A. |
+| D38 | **Anthropic default models: Claude Haiku 5.5 for reading and analysis** (resume parsing, job posts, keyword matching), **Claude Opus 5.5 for writing** (resume, cover letter, email). The user can change either. | Q36 → A. The owner added: use the cheapest good model for parsing (Q39). |
+| D39 | **Model lists come live from the provider** (models endpoint, when the key is tested). No model names are hard-coded for OpenAI; there is no OpenAI default, the user picks. | Q37 → A. |
+| D40 | **Prices:** Anthropic prices are built in (`src/lib/ai-catalog.js`, checked 2026-11-03). OpenAI prices are typed once by the user per model; until then usage shows tokens only. | Q38 → A. |
+| D41 | **Usage and limits section** on Connectors: this month's estimated spend, requests and tokens per task, and an optional monthly limit in USD (no default) with a warning at 80% and above 100%. Never blocks. It explains that free, Plus and Pro chat plans do not include API use. | Q39, owner's answer: most users are on free, Plus or Pro plans, so everyone should be able to use it and see their limit; use the cheapest good model for parsing. |
+| D42 | **Uploaded resume files are stored in MongoDB (GridFS)**, so one backup covers everything. | Q40 → A. Built with resume parsing. |
+| D43 | **Node.js 22 LTS or newer.** The MongoDB driver 7 and OpenAI SDK need it; Node 20 reached end of life in April 2026. | Technical; recorded in `.nvmrc` and `package.json` engines. |
 
 ---
 
@@ -290,6 +304,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-04 | **Frontend review.** Build passes, 11/11 unit tests pass, all main pages checked in the browser at 1440 px and 375 px (no horizontal overflow on mobile; Dark mode not re-checked). Found: the Jobs "Resume match" ring shows a broken image (its three SVGs return 404); 255 Figma SVGs still missing, 33 console 404s; app page titles are 64 px; Figma fonts (Bricolage/Geist) differ from code (Inter). The git lock is gone: all earlier code committed as `3a51da0`. |
 | 2026-12-04 | **Round 2: owner answered 20 questions** → decisions D15–D34 (28 px app titles, Inter everywhere, empty first run, OpenAI + Anthropic, per-task models, encrypted keys in MongoDB, cost warnings, AI parses the whole resume, PDF/DOCX without OCR, one master resume, link fallback chain, weighted match formula, 85% target, one ATS template as DOCX + PDF, Apify by API token, researched site list, candidate's city, 25 results, local MongoDB only, public only when complete). Owner will name the next priority. |
 | 2026-12-04 | **UI fixes (owner's first priority).** App titles 28 px with 20 px section/card titles (D15). Workspace starts empty and app pages redirect to onboarding, with "Skip setup for now" (D17); stored design examples are dropped; Dashboard chart now built from real stage history; empty states for Dashboard, Jobs, Applications and Profile. All 321 Figma SVGs downloaded; the Jobs match ring is now a CSS ring that fills to the score. Figma: 14 text styles and all text layers switched to Inter (D16). 14 unit tests and the browser check pass; checked Light/Dark at 1440 and 375 px. Commits `3a51da0` (earlier code), then this change. |
+| 2026-12-04 | **Round 3 + backend phase 1.** Owner chose the backend next and answered 8 questions → D35–D43. Built: MongoDB data layer (`src/lib/server/store.js`) and API routes under `src/app/api/`; AES-256-GCM key storage with an auto-created `OBAIRGO_SECRET_KEY`; key test that lists models (saved only after it works); per-task models with Haiku 5.5 / Opus 5.5 defaults; an AI task runner that records token usage and estimated cost; Connectors rebuilt with provider cards, "Models for each task" and "Usage and limits"; "Start MongoDB" screen; one-time browser migration; unsaved changes sent with keepalive when a page closes. API accepts only localhost, same-origin JSON requests. Node 22. 30 unit tests (MongoDB tests use throw-away `obairgo_test_*` databases) and the browser check (own server, throw-away `obairgo_e2e_*` database) pass; production build passes. |
 
 ---
 
@@ -335,35 +350,50 @@ Asked to the owner as questions 1–20; recorded here as Q11–Q30. Details in �
 | Q29 | MongoDB setup? | B: local install only (D33) |
 | Q30 | When to make the repo public? | C: when everything is complete (D34) |
 
+### Answered (2026-12-04, round 3)
+
+Asked to the owner as questions 1–8 before the backend; recorded here as Q33–Q40. Q31 (next priority) was answered too: UI fixes first, then the backend.
+
+| # | Question | Answer |
+| --- | --- | --- |
+| Q33 | MongoDB not running? | A: setup screen, MongoDB required (D35) |
+| Q34 | Encryption key? | A: created automatically in `.env.local` (D36) |
+| Q35 | Existing browser data? | A: move into MongoDB once, automatically (D37) |
+| Q36 | Anthropic default models? | A: Haiku 5.5 for parsing, Opus 5.5 for writing (D38) |
+| Q37 | Model list? | A: live list from the provider (D39) |
+| Q38 | Prices for cost estimates? | A: Anthropic built in, OpenAI typed by the user (D40) |
+| Q39 | Default monthly limit? | Owner: most users are on free/Plus/Pro plans; show each user's limit in a section; cheapest good model for parsing (D41) |
+| Q40 | Where to keep resume files? | A: MongoDB GridFS (D42) |
+
 ### Still open
 
 | # | Question |
 | --- | --- |
-| Q31 | **Next priority** to start (owner will say). |
 | Q32 | Which extra job sites to add, from the Apify actor list Claude will research (D30). |
 
 ---
 
 ## 10a. Current implementation
 
-The owner requested the remaining pages on 2026-12-03. Next.js App Router, JavaScript and CSS now cover Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. `/connections` redirects to Connectors. See [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
+Next.js App Router, JavaScript and CSS cover Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. `/connections` redirects to Connectors. See [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
 
-- Shared browser-local workspace: manual jobs, stage changes, profile, preferences, connector definitions, document editing and versions. Previous manual drafts migrate into this workspace.
-- **Starts empty (D17):** app pages redirect to onboarding until setup is finished or skipped. Design examples stored by earlier versions are dropped on load. The fictional jobs survive only in `src/lib/home-preview.js` for the Home illustration. Dashboard numbers and the 8-week chart come from the user's own records.
-- Real local TXT/JSON downloads, browser print/PDF and explicit mail-app handoff; no automatic mail or attachments.
-- AI, Apify, resume parsing, MongoDB, key encryption and DOCX conversion are pending. No API key is stored or transmitted. Resume selection stores filename/size only.
-- Production build, 14 Node tests and `npm run test:browser` pass (2026-12-04). All 321 original Figma SVGs and the Inter font are present. Checked at 1440 px and 375 px, Light and Dark.
-- Runtime assets use local paths; temporary Figma URLs are download inputs only. Preserve original SVG geometry.
+- **Data lives in local MongoDB (D35).** Database `obairgo` (or `MONGODB_URI` in `.env.local`, local hosts only). Collections: `settings` (`workspace`: onboarding, preferences, MCP definitions, resume metadata, job/document order; `ai`: task models, monthly limit), `profile`, `jobs`, `documents`, `providers` (encrypted key, key hint, live model list, OpenAI prices), `usage` (one record per AI call: task, model, tokens, estimated cost).
+- **Browser ↔ server:** `WorkspaceProvider` loads `GET /api/workspace` and keeps the same `update()` API. Each change is diffed against the last saved copy (`workspaceDiff`) and sent to `POST /api/workspace`; failed saves stay on the page and retry. Only the theme is cached in localStorage (`obairgo.preferences`). Earlier browser data imports once (D37).
+- **API keys (D20, D36):** AES-256-GCM with the provider id as associated data; `OBAIRGO_SECRET_KEY` is created on first start by `src/instrumentation.js`. A pasted key is tested by listing models and saved only if it works. The browser only ever sees `••••` + last four characters.
+- **AI:** `src/lib/server/ai-providers.js` has one adapter per provider (official `@anthropic-ai/sdk` and `openai` SDKs). Anthropic calls stream, send `effort` only to models that support it, and use server-side refusal fallbacks (`fallbacks: "default"`) on Opus 5.5 / Sonnet 5.5 / Fable. `src/lib/server/ai.js` resolves each task's model, runs a task and records usage; `estimateTask` gives the pre-generation estimate (D21). No AI feature calls them yet.
+- **API safety:** every route accepts only localhost `Host` headers, rejects other origins, and requires JSON for writes (no CORS headers). Request sizes are capped.
+- Starts empty (D17); the fictional jobs live only in `src/lib/home-preview.js` for the Home illustration.
+- Not built yet: resume upload/parsing, job link fetch, matching, generation, DOCX/PDF export, Apify search, MCP connections.
+- Checks (2026-12-04): production build, 30 Node tests and `npm run test:browser` pass.
 
 ## 11. Next steps
 
-The owner will choose the order (Q31). The work, as of 2026-12-04:
+As of 2026-12-04, after backend phase 1. The owner confirms the order.
 
-1. **Backend:** local MongoDB, Next.js API routes, encrypted key storage (D20), OpenAI/Anthropic connection test, per-task models (D19), cost estimate and warnings (D21). Move the browser-only workspace into MongoDB.
-2. **Resume:** PDF/DOCX text extraction, AI parsing of the whole resume (D22), profile review with source badges.
-3. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation, DOCX + PDF export (D28).
-4. **Apify:** research which job-board actors work (D30), let the owner pick, then search by API token (D29) in the candidate's city (D31), 25 results (D32).
-5. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33). Do not push or publish without explicit instruction.
+1. **Resume:** upload PDF/DOCX into GridFS (D42), extract text (no OCR, D23), AI parses the whole resume with the reading model (D22, D38), profile review with source badges, one master resume (D24). Show the cost estimate first (D21).
+2. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation with the writing model, DOCX + PDF export (D28).
+3. **Apify:** research which job-board actors work (D30), let the owner pick (Q32), then search by API token (D29) in the candidate's city (D31), 25 results (D32). The Apify token gets the same encrypted storage as AI keys.
+4. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33). Do not push or publish without explicit instruction.
 
 ---
 
@@ -372,11 +402,16 @@ The owner will choose the order (Q31). The work, as of 2026-12-04:
 ```
 ObairGo/
 ├── src/app/               App Router pages, root layout and CSS
-├── src/components/        shared shell, UI controls and Dashboard components
-├── src/lib/               workspace model, local draft helpers, Home illustration data
+├── src/app/api/           local API: workspace, import, health, AI providers, usage
+├── src/components/        shared shell, UI controls, page components, database setup screen
+├── src/lib/               workspace model, AI catalog (tasks, defaults, prices), API client
+├── src/lib/server/        server only: MongoDB, encryption, AI adapters and runner, request guard
+├── src/instrumentation.js creates OBAIRGO_SECRET_KEY on first start
 ├── public/                original Figma assets/fonts after download
 ├── scripts/               asset download/check and browser verification
-├── tests/                 draft validation and storage tests
+├── tests/                 unit tests; MongoDB tests use throw-away obairgo_test_* databases
+├── .nvmrc                 Node.js 22
+├── .env.local             (git-ignored) OBAIRGO_SECRET_KEY, optional MONGODB_URI
 ├── package.json
 ├── package-lock.json
 ├── next.config.mjs
