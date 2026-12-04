@@ -21,6 +21,7 @@ function friendlyError(sdk, providerId, err) {
   if (err instanceof sdk.AuthenticationError) return new ProviderError(`${name} rejected this API key. Check that you copied the whole key.`, 'auth');
   const noCredit = (sdk.PaymentRequiredError && err instanceof sdk.PaymentRequiredError) || err?.code === 'insufficient_quota';
   if (noCredit) return new ProviderError(`Your ${name} account has no API credit. Add credit in the ${name} billing page. API usage is billed separately from ChatGPT Plus, Claude Pro and other chat plans.`, 'billing');
+  if (err instanceof sdk.BadRequestError) return new ProviderError(`${name} could not process this request with the chosen model (400).`, 'bad-request');
   if (err instanceof sdk.PermissionDeniedError) return new ProviderError(`This ${name} key is not allowed to do this. Check the key's permissions in the ${name} console.`, 'permission');
   if (err instanceof sdk.NotFoundError) return new ProviderError(`${name} does not offer this model to your key. Choose another model in Connectors.`, 'model');
   if (err instanceof sdk.RateLimitError) return new ProviderError(`${name} rate limit reached. Wait a minute and try again.`, 'rate-limit');
@@ -33,7 +34,10 @@ export const anthropicAdapter = {
     const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 20_000 });
     try {
       const models = [];
-      for await (const model of client.models.list()) models.push({ id: model.id, name: model.display_name || model.id, effort: model.capabilities?.effort?.supported === true });
+      for await (const model of client.models.list()) {
+        const caps = model.capabilities;
+        models.push({ id: model.id, name: model.display_name || model.id, effort: caps?.effort?.supported === true, pdf: caps ? caps.pdf_input?.supported === true : null, json: caps ? caps.structured_outputs?.supported === true : null });
+      }
       return models;
     } catch (err) { throw friendlyError(Anthropic, 'anthropic', err); }
   },
@@ -42,10 +46,13 @@ export const anthropicAdapter = {
     try { return (await client.messages.countTokens({ model, system, messages: [{ role: 'user', content: prompt }] })).input_tokens; }
     catch (err) { throw friendlyError(Anthropic, 'anthropic', err); }
   },
-  async generate(apiKey, { model, system, prompt, maxTokens, effort }) {
+  // `file` is a PDF ({ name, data: base64 }) read by the model itself (D48); `schema` asks for JSON in that shape.
+  async generate(apiKey, { model, system, prompt, maxTokens, effort, file, schema }) {
     const client = new Anthropic({ apiKey, maxRetries: 2 });
     // Thinking is left to the model's default (adaptive on current models); effort is sent only where the model supports it.
-    const body = { model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: prompt }], ...(effort ? { output_config: { effort } } : {}) };
+    const content = file ? [{ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: file.data }, title: file.name }, { type: 'text', text: prompt }] : prompt;
+    const outputConfig = { ...(effort ? { effort } : {}), ...(schema ? { format: { type: 'json_schema', schema } } : {}) };
+    const body = { model, max_tokens: maxTokens, system, messages: [{ role: 'user', content }], ...(Object.keys(outputConfig).length ? { output_config: outputConfig } : {}) };
     try {
       // Streaming avoids HTTP timeouts on long writing tasks.
       const message = fallbackModels.has(model)
@@ -71,16 +78,18 @@ export const openaiAdapter = {
     const client = new OpenAI({ apiKey, maxRetries: 1, timeout: 20_000 });
     try {
       const models = [];
-      for await (const model of client.models.list()) if (!nonTextModel.test(model.id)) models.push({ id: model.id, name: model.id, effort: false });
+      // OpenAI does not say which models read PDFs or follow a JSON schema; null means "try, then fall back".
+      for await (const model of client.models.list()) if (!nonTextModel.test(model.id)) models.push({ id: model.id, name: model.id, effort: false, pdf: null, json: null });
       return models.sort((a, b) => a.id.localeCompare(b.id));
     } catch (err) { throw friendlyError(OpenAI, 'openai', err); }
   },
   // OpenAI has no token counting endpoint; about four characters per token is a usual estimate.
   async countTokens(_apiKey, { system, prompt }) { return Math.ceil(((system || '').length + prompt.length) / 4); },
-  async generate(apiKey, { model, system, prompt, maxTokens }) {
+  async generate(apiKey, { model, system, prompt, maxTokens, file, schema }) {
     const client = new OpenAI({ apiKey, maxRetries: 2 });
+    const input = file ? [{ role: 'user', content: [{ type: 'input_file', filename: file.name, file_data: `data:application/pdf;base64,${file.data}` }, { type: 'input_text', text: prompt }] }] : prompt;
     try {
-      const response = await client.responses.create({ model, instructions: system, input: prompt, max_output_tokens: maxTokens });
+      const response = await client.responses.create({ model, instructions: system, input, max_output_tokens: maxTokens, ...(schema ? { text: { format: { type: 'json_schema', name: 'result', schema, strict: true } } } : {}) });
       const usage = response.usage || {};
       return {
         text: response.output_text || '',

@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {MongoClient} from 'mongodb';
+import {makePdf} from '../tests/helpers/files.mjs';
 
 // The check runs its own server with a throw-away database (obairgo_e2e_*) and build folder,
 // so your workspace in the obairgo database is never touched. OBAIRGO_TEST_URL uses a running server instead.
@@ -77,7 +78,31 @@ try {
  const keyCheck=await page.evaluate(async()=>{const r=await fetch('/api/ai/providers/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({apiKey:'short'})});const status=await fetch('/api/ai').then(r=>r.json());return [r.status,status.providers.every(p=>!p.connected)];});
  assert.deepEqual(keyCheck,[400,true]);
  assert.equal(await page.evaluate(async()=>(await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'text/plain'},body:'{}'})).status),415);
- await page.goto(base+'/appearance');await page.getByRole('radio',{name:/Dark/}).check();await page.getByRole('button',{name:'Save appearance'}).click();await saved();
+ // Resume (D46, D51): without a connected AI the file is still saved, and the details are entered by hand.
+ await page.goto(base+'/onboarding/upload',{waitUntil:'networkidle'});
+ await page.getByText('Connect an AI provider to read your resume automatically.').waitFor();
+ await page.getByLabel('Choose resume').setInputFiles({name:'example-resume.pdf',mimeType:'application/pdf',buffer:makePdf(['Riya Example','riya@example.com','Frontend Engineer, Example Studio, 01/2023 - Present'])});
+ await page.locator('.resume-file').getByText('example-resume.pdf').waitFor();
+ await page.locator('.reading-steps').getByText('PDF · 1 KB · 1 page').waitFor();
+ await page.locator('.reading-steps').getByText('Connect AI to read it automatically').waitFor();
+ assert.equal(await page.locator('.form-error').count(),0,'No AI is not an error');
+ const resumeState=await page.evaluate(async()=>(await fetch('/api/resume').then(r=>r.json())).resume);
+ assert.equal(resumeState.parse.status,'no-ai');assert.equal(resumeState.hasText,true);
+ assert.equal(await page.evaluate(async()=>{const form=new FormData();form.append('file',new Blob(['not a resume']),'notes.pdf');return (await fetch('/api/resume',{method:'POST',body:form})).status;}),400);
+ await page.goto(base+'/profile',{waitUntil:'networkidle'});
+ await page.getByText('example-resume.pdf').waitFor();
+ await page.getByLabel('Full name').fill('Riya Example');await page.getByLabel('Email').fill('riya@example.com');
+ await page.getByRole('button',{name:'+ Add experience'}).click();
+ const roleEditor=page.getByRole('group',{name:'Edit role'});
+ await roleEditor.getByLabel('Job title').fill('Frontend Engineer');await roleEditor.getByLabel('Company').fill('Example Studio');await roleEditor.getByLabel('Start').fill('01/2023');
+ await roleEditor.getByLabel('I work here now').check();await roleEditor.getByRole('button',{name:'Done'}).click();
+ await page.getByRole('textbox',{name:'Skills',exact:true}).fill('React, CSS');await page.getByRole('button',{name:'Add skill'}).click();
+ await page.getByLabel('I have reviewed the profile and the AI suggestions').check();
+ await page.getByRole('button',{name:'Save profile'}).first().click();await saved();await page.reload();
+ await page.getByRole('heading',{name:'Your profile'}).waitFor();
+ await page.getByText('Example Studio · 01/2023–Present').waitFor();
+ assert.equal(await page.getByRole('button',{name:'Remove CSS'}).count(),1);
+ await page.goto(base+'/appearance',{waitUntil:'networkidle'});await page.getByRole('radio',{name:/Dark/}).check();await page.getByRole('button',{name:'Save appearance'}).click();await saved();
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
  await page.setViewportSize({width:390,height:844});
  for(const route of ['/','/dashboard','/jobs','/applications','/connectors','/profile','/appearance','/onboarding','/onboarding/upload','/documents/browser-email']){
@@ -87,5 +112,5 @@ try {
  }
  await page.goto(base+'/dashboard');await page.getByRole('button',{name:'Menu',exact:true}).click();
  await page.getByRole('dialog',{name:'Your workspace'}).waitFor();await page.keyboard.press('Escape');assert.equal(await page.getByRole('dialog').count(),0);
- assert.deepEqual(errors,[]);console.log('Migration, MongoDB persistence, connectors, document editing, themes, original assets and mobile checks passed.');
+ assert.deepEqual(errors,[]);console.log('Migration, MongoDB persistence, connectors, resume upload, profile editing, document editing, themes, original assets and mobile checks passed.');
 }finally{await context.close();await browser.close();await cleanUp();}

@@ -69,6 +69,13 @@ export function limitLevel(spentUsd, limitUsd) {
 
 export function monthKey(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; }
 
+// Estimates are small (a resume costs about $0.002), so they keep three decimals.
+export function formatEstimate(value) {
+  if (!Number.isFinite(value)) return '';
+  if (value < 0.001) return 'less than $0.001';
+  return value < 0.01 ? `$${value.toFixed(3)}` : `$${value.toFixed(2)}`;
+}
+
 export function formatUsd(value) {
   if (!Number.isFinite(value)) return '—';
   if (value > 0 && value < 0.01) return '< $0.01';

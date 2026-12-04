@@ -1,8 +1,9 @@
 import { MAX_DOCUMENTS, MAX_JOBS, emptyWorkspace, hydrateWorkspace, sanitizeDocument, sanitizeJob, sanitizeProfile, sanitizeSetting, settingKeys } from '../workspace.js';
 import { HttpError } from './http.js';
+import { getResume, publicResume } from './resume.js';
 
 // Collections: settings (_id 'workspace' and 'ai'), profile (_id 'me'), jobs and documents (one record each, _id = id),
-// providers (one record per AI provider) and usage (one record per AI call).
+// providers (one record per AI provider), usage (one record per AI call) and resume (_id 'master', file in GridFS).
 const WORKSPACE = 'workspace';
 const toRecord = ({ id, ...rest }) => ({ _id: id, ...rest });
 const fromRecord = ({ _id, ...rest }) => ({ id: _id, ...rest });
@@ -11,13 +12,14 @@ const idList = (value, max) => Array.isArray(value) ? [...new Set(value.filter(i
 
 // The workspace as the browser uses it. `initialized` is false until the first save or import.
 export async function loadWorkspace(db) {
-  const [settings, profile, jobs, documents] = await Promise.all([
+  const [settings, profile, jobs, documents, resume] = await Promise.all([
     db.collection('settings').findOne({ _id: WORKSPACE }),
     db.collection('profile').findOne({ _id: 'me' }),
     db.collection('jobs').find().toArray(),
     db.collection('documents').find().toArray(),
+    getResume(db),
   ]);
-  if (!settings) return { initialized: false, workspace: emptyWorkspace() };
+  if (!settings) return { initialized: false, workspace: { ...emptyWorkspace(), resume: publicResume(resume) } };
   const raw = {
     version: 2,
     jobs: ordered(jobs.map(fromRecord), settings.jobOrder),
@@ -25,7 +27,7 @@ export async function loadWorkspace(db) {
     profile: profile ? fromRecord(profile) : {},
     ...Object.fromEntries(settingKeys.map(key => [key, settings[key]])),
   };
-  return { initialized: true, workspace: hydrateWorkspace(raw) };
+  return { initialized: true, workspace: { ...hydrateWorkspace(raw), resume: publicResume(resume) } };
 }
 
 // Applies the changes from workspaceDiff. Every value is sanitized again here.

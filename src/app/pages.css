@@ -560,3 +560,103 @@
   .usage-table th, .usage-table td { padding:8px 4px; }
   .provider-card footer { flex-wrap:wrap; }
 }
+
+/* Resume reading and the structured profile (D44–D51). Source: Figma Upload resume and Profile frames. */
+.cost-note { display:flex; align-items:flex-start; gap:8px; padding:12px 16px; border-radius:12px; background:var(--ai-soft-gradient); color:var(--secondary); font-size:13px; line-height:1.5; }
+.cost-note > :first-child { margin-top:2px; flex:none; }
+.resume-dropzone.dragging { border-style:solid; background:var(--brand-soft); box-shadow:0 0 0 4px var(--brand-soft); }
+.resume-file { display:flex; align-items:center; gap:12px; padding:12px 16px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.resume-file > div { display:grid; gap:2px; flex:1; min-width:0; }
+.resume-file strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.resume-file .text-button { padding:6px 8px; }
+.reading-panel { display:flex; flex-direction:column; gap:24px; }
+.reading-panel > .panel-heading { display:none; }
+.reading-card { display:grid; gap:16px; }
+.reading-card > header { display:flex; justify-content:space-between; align-items:baseline; gap:16px; }
+.reading-card > header h2 { font-size:16px; font-weight:400; }
+.reading-card > header span { color:var(--brand-strong); font-weight:600; }
+.meter { height:8px; border-radius:999px; background:var(--muted); overflow:hidden; }
+.meter > span { display:block; height:100%; border-radius:inherit; background:var(--brand-gradient); transition:width .4s ease; }
+.reading-steps { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+.reading-steps li { display:flex; align-items:flex-start; gap:12px; padding:10px 12px; border-radius:12px; }
+.reading-steps li > span:last-child { display:grid; gap:2px; min-width:0; }
+.reading-steps small { color:var(--secondary); font-size:12px; overflow-wrap:anywhere; }
+.step-icon { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; flex:none; font-size:12px; font-weight:700; border:1.5px solid var(--border-strong); color:var(--tertiary); background:var(--surface); }
+.step-done .step-icon { border-color:transparent; background:var(--brand); color:#fff; }
+.step-done.step-ai .step-icon { background:var(--ai); }
+.step-active { background:var(--brand-soft-gradient); }
+.step-active .step-icon { border-color:var(--brand); }
+.step-active.step-ai { background:var(--ai-soft-gradient); }
+.step-failed { background:var(--danger-soft); }
+.step-failed .step-icon { border-color:transparent; background:var(--danger); color:#fff; }
+.step-failed small { color:var(--danger); }
+.step-waiting strong { color:var(--secondary); font-weight:400; }
+.spinner { display:block; width:12px; height:12px; border-radius:50%; border:2px solid var(--brand-soft); border-top-color:var(--brand); animation:spin .8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .spinner { animation-duration:3s; } .meter > span { transition:none; } }
+.live-preview { display:grid; gap:12px; padding-top:20px; border-top:1px solid var(--border); }
+.live-preview h3 { font-size:14px; font-weight:400; color:var(--secondary); }
+.live-preview .profile-field { margin:0; }
+.live-preview output { display:block; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--subtle); font-size:14px; overflow-wrap:anywhere; }
+.live-preview .needs-input output { border-style:dashed; border-color:var(--amber); color:var(--tertiary); }
+.live-preview .ai-input output { border-color:var(--ai); background:var(--ai-soft-gradient); }
+.profile-field.ai-input input, .profile-field.ai-input textarea { border-color:var(--ai); background:var(--ai-soft-gradient); }
+.panel.ai-block { border-color:var(--ai); box-shadow:0 0 0 3px var(--ai-soft); }
+.panel.ai-block textarea { background:var(--ai-soft-gradient); }
+.ai-caption { margin-top:12px; color:var(--secondary); }
+.ai-suggestion { display:grid; gap:12px; margin-top:16px; padding:16px; border:1px solid var(--ai); border-radius:12px; background:var(--ai-soft-gradient); }
+.ai-suggestion > header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.ai-suggestion > p { font-size:14px; line-height:1.6; white-space:pre-wrap; }
+.ai-suggestion .inline-actions { margin-top:0; }
+.chip-field { display:grid; gap:8px; margin-bottom:16px; }
+.field-label { display:flex; justify-content:space-between; align-items:center; gap:8px; font:var(--type-label); }
+.field-label .source-badge { font-size:10px; white-space:nowrap; padding:3px 6px; }
+.chip-field .keyword-chips { margin:4px 0; }
+.chip-field .keyword-chip { gap:4px; padding-right:4px; }
+.chip-remove { display:grid; place-items:center; width:20px; height:20px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; font-size:15px; line-height:1; cursor:pointer; }
+.chip-remove:hover, .chip-remove:focus-visible { background:#0000000f; }
+.chip-add { display:flex; gap:8px; }
+.chip-add input { flex:1; min-width:0; }
+.entry-heading { display:flex; align-items:center; gap:8px; margin:24px 0 12px; font-size:14px; font-weight:400; color:var(--secondary); }
+.panel > .entry-heading:first-of-type { margin-top:0; }
+.entry-list { display:grid; gap:12px; justify-items:start; }
+.entry-list > * { width:100%; }
+.entry-list > .button { width:auto; }
+.profile-entry { display:grid; gap:6px; padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.profile-entry > header { display:flex; align-items:center; gap:8px; }
+.profile-entry > header strong { flex:1; min-width:0; overflow-wrap:anywhere; }
+.profile-entry > header .text-button { padding:4px 8px; margin:-4px -8px -4px 0; }
+.profile-entry ul { margin:4px 0 0; padding-left:18px; display:grid; gap:4px; font-size:14px; line-height:1.5; color:var(--secondary); }
+.profile-entry p { overflow-wrap:anywhere; }
+.entry-editor { display:grid; gap:12px; padding:16px; border:1px solid var(--brand); border-radius:12px; background:var(--subtle); }
+.entry-row { display:grid; gap:12px; }
+.entry-row.cols-2 { grid-template-columns:1fr 1fr; }
+.entry-row.cols-3 { grid-template-columns:1.4fr 1fr 1fr; }
+.entry-row .profile-field, .entry-editor > .profile-field { margin:0; }
+.entry-editor .inline-actions { margin-top:4px; }
+.compare-dialog { width:min(720px,calc(100vw - 32px)); }
+.compare-rows { list-style:none; margin:0 0 16px; padding:0; display:grid; gap:12px; }
+.compare-row { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:16px; border:1px solid var(--border); border-radius:12px; }
+.compare-row > div:first-child { display:grid; gap:4px; min-width:0; }
+.compare-row p { color:var(--secondary); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+.segmented { display:inline-flex; flex:none; padding:3px; border-radius:10px; background:var(--muted); }
+.segmented button { padding:8px 12px; border:0; border-radius:8px; background:transparent; color:var(--secondary); font:var(--type-button); cursor:pointer; white-space:nowrap; }
+.segmented button[aria-pressed="true"] { background:var(--surface); color:var(--text); box-shadow:0 1px 3px #0002; }
+.compare-dialog .dialog-actions + .caption { margin-top:12px; }
+@media (max-width:1279px) {
+  .entry-row.cols-3 { grid-template-columns:1fr 1fr; }
+  .entry-row.cols-3 > :first-child { grid-column:1/-1; }
+}
+@media (max-width:767px) {
+  .entry-row.cols-2, .entry-row.cols-3 { grid-template-columns:1fr; }
+  .compare-row { flex-direction:column; align-items:stretch; }
+  .segmented { align-self:flex-start; }
+  .resume-file { flex-wrap:wrap; }
+  .chip-add { flex-direction:column; }
+  .chip-add .button { align-self:flex-start; }
+}
+.resume-dropzone > .icon-slot { box-sizing:content-box; padding:14px; border-radius:50%; background:var(--brand-gradient); box-shadow:0 8px 20px #0e7c5a33; }
+.cost-note a { color:var(--ai); font-weight:600; }
+.chip-field .keyword-chips { list-style:none; padding:0; }
+.entry-list + .profile-fields, .entry-list + .chip-field { margin-top:24px; }
+.profile-fields + .chip-field { margin-top:20px; }

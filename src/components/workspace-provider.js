@@ -80,6 +80,14 @@ export function WorkspaceProvider({ children }) {
     return true;
   }
 
+  // Values the server owns (the resume) change the page without being sent back.
+  function adopt(patch) {
+    const inSync = current.current === saved.current;
+    const next = { ...current.current, ...patch };
+    current.current = next; setState(next);
+    if (saved.current) saved.current = inSync ? next : { ...saved.current, ...patch };
+  }
+
   useEffect(() => {
     if (saving === 'saved') return undefined;
     const warn = event => { event.preventDefault(); event.returnValue = ''; };
@@ -117,7 +125,7 @@ export function WorkspaceProvider({ children }) {
 
   // The home page works without the database; every workspace page needs it.
   const blocked = (status.db === 'unavailable' || status.db === 'error') && pathname !== '/';
-  return <Context.Provider value={{ state, update, ready, notice, notify, saving, database: status, retry: load }}>
+  return <Context.Provider value={{ state, update, adopt, ready, notice, notify, saving, database: status, retry: load }}>
     {blocked ? <DatabaseSetup status={status} onRetry={load}/> : children}
     {notice && <div className="toast" role="status"><span>{notice}</span><button className="text-button" onClick={() => notify('')} aria-label="Dismiss notification">Dismiss</button></div>}
   </Context.Provider>;

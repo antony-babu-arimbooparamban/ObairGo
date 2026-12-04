@@ -12,7 +12,7 @@ function hostnameOf(host) { return host.toLowerCase().replace(/:\d+$/, ''); }
 
 // The API answers only this app on this computer. Checking Host stops DNS-rebinding pages,
 // checking Origin and requiring JSON stops other websites from sending requests in the background.
-export function guard(request, write) {
+export function guard(request, write, accept = ['application/json']) {
   const host = request.headers.get('host') || '';
   if (!localHost(hostnameOf(host))) return json({ error: 'The ObairGo API only answers on this computer.' }, 403);
   const origin = request.headers.get('origin');
@@ -21,7 +21,8 @@ export function guard(request, write) {
     try { originHost = new URL(origin).host; } catch { /* rejected below */ }
     if (originHost.toLowerCase() !== host.toLowerCase()) return json({ error: 'Requests from other websites are not allowed.' }, 403);
   } else if (origin === 'null') return json({ error: 'Requests from other websites are not allowed.' }, 403);
-  if (write && !(request.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) return json({ error: 'Send JSON.' }, 415);
+  const type = (request.headers.get('content-type') || '').toLowerCase();
+  if (write && !accept.some(a => type.startsWith(a))) return json({ error: accept.includes('application/json') ? 'Send JSON.' : 'Send the file as a form upload.' }, 415);
   return null;
 }
 
@@ -31,9 +32,10 @@ export async function readJson(request, maxBytes = 5_000_000) {
   try { return JSON.parse(body); } catch { throw new HttpError(400, 'The request is not valid JSON.'); }
 }
 
-export function route(handler, { write = false } = {}) {
+// `accept` lists the content types a write may use; only the resume upload takes multipart/form-data.
+export function route(handler, { write = false, accept } = {}) {
   return async (request, context) => {
-    const blocked = guard(request, write);
+    const blocked = guard(request, write, accept);
     if (blocked) return blocked;
     try { return await handler(request, context); }
     catch (err) {

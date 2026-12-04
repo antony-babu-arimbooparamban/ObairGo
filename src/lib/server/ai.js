@@ -130,8 +130,8 @@ async function taskContext(db, task) {
   if (!choice) throw new HttpError(400, `Connect an AI provider and choose a model for ${config.label.toLowerCase()} in Connectors.`, 'no-model');
   const record = records.get(choice.provider);
   const apiKey = decryptSecret(record.key, await getSecretKey(), choice.provider);
-  const supportsEffort = record.models.find(m => m.id === choice.model)?.effort === true;
-  return { config, choice, apiKey, price: priceFor(choice.provider, choice.model, record.prices), effort: supportsEffort ? config.effort : undefined };
+  const info = record.models.find(m => m.id === choice.model) || {};
+  return { config, choice, apiKey, info, price: priceFor(choice.provider, choice.model, record.prices), effort: info.effort === true ? config.effort : undefined };
 }
 
 // D21: an estimate shown before generating. Output size is the task's usual length, so it is approximate.
@@ -143,17 +143,48 @@ export async function estimateTask(db, { task, system = '', prompt }, { adapters
   return { ...choice, inputTokens, outputTokens: config.typicalOutputTokens, costUsd, ...limitLevel(summary.costUsd + (costUsd || 0), summary.limitUsd) };
 }
 
+// The ways to send one request, best first. A PDF goes to the model itself when it can read files (D48);
+// otherwise `textPrompt` (the extracted text) is sent. A model whose JSON support is unknown gets one try without the schema.
+export function requestPlan({ prompt, file, textPrompt, schema }, info = {}) {
+  const json = schema && info.json !== false ? schema : null;
+  const plan = [];
+  if (file && info.pdf !== false) plan.push({ file, prompt, schema: json });
+  if (file && textPrompt) plan.push({ file: null, prompt: textPrompt, schema: json });
+  if (!file) plan.push({ file: null, prompt, schema: json });
+  if (json && info.json !== true && plan.length) plan.push({ ...plan[plan.length - 1], schema: null });
+  return plan;
+}
+
 // Runs one AI task and records its usage. Generation is never blocked by the limit (D21).
-export async function runAiTask(db, { task, system = '', prompt, jobId = null }, { adapters = defaultAdapters, now = new Date() } = {}) {
+export async function runAiTask(db, { task, system = '', prompt, jobId = null, file = null, textPrompt = null, schema = null }, { adapters = defaultAdapters, now = new Date() } = {}) {
   if (typeof prompt !== 'string' || !prompt.trim()) throw new HttpError(400, 'Nothing to send to the AI.');
-  const { config, choice, apiKey, price, effort } = await taskContext(db, task);
-  let result;
-  try { result = await adapters[choice.provider].generate(apiKey, { model: choice.model, system, prompt, maxTokens: config.maxTokens, effort }); }
-  catch (err) { if (err instanceof ProviderError) throw new HttpError(502, err.message, err.code); throw err; }
+  const { config, choice, apiKey, price, effort, info } = await taskContext(db, task);
+  const plan = requestPlan({ prompt, file, textPrompt, schema }, info);
+  if (!plan.length) throw new HttpError(400, 'The model chosen for reading cannot open PDF files, and this PDF has no text to send instead. Choose a Claude model for reading in Connectors, or upload a DOCX.', 'no-pdf');
+  let result; let used;
+  for (const [i, attempt] of plan.entries()) {
+    try { result = await adapters[choice.provider].generate(apiKey, { model: choice.model, system, prompt: attempt.prompt, maxTokens: config.maxTokens, effort, file: attempt.file, schema: attempt.schema }); used = attempt; break; }
+    catch (err) {
+      // A rejected request (400) is not billed, so the next way is tried.
+      if (err instanceof ProviderError && err.code === 'bad-request' && i < plan.length - 1) continue;
+      if (err instanceof ProviderError) throw new HttpError(502, err.message, err.code);
+      throw err;
+    }
+  }
   // Fallbacks can serve the request with another model; its price is used when known.
   const servedPrice = priceFor(choice.provider, result.model, (await providerRecords(db)).get(choice.provider)?.prices) || price;
   const costUsd = estimateCostUsd(servedPrice, result.usage);
   await db.collection('usage').insertOne({ at: now, month: monthKey(now), task, provider: choice.provider, model: result.model, requestedModel: choice.model, jobId, ...result.usage, costUsd });
   const summary = await usageSummary(db, now);
-  return { text: result.text, truncated: result.truncated, model: result.model, usage: result.usage, costUsd, limit: { level: summary.level, percent: summary.percent, spentUsd: summary.costUsd, limitUsd: summary.limitUsd } };
+  return { text: result.text, truncated: result.truncated, model: result.model, usedFile: Boolean(used.file), usage: result.usage, costUsd, limit: { level: summary.level, percent: summary.percent, spentUsd: summary.costUsd, limitUsd: summary.limitUsd } };
+}
+
+// For "costs about $X" before anything is sent (D46): the task's model and the cost of a usual request.
+export async function taskPreview(db, task, { inputTokens, outputTokens }) {
+  const [settings, records] = await Promise.all([aiSettings(db), providerRecords(db)]);
+  const choice = resolveTaskModel(task, settings, records);
+  if (!choice) return null;
+  const record = records.get(choice.provider);
+  const name = record.models.find(m => m.id === choice.model)?.name || choice.model;
+  return { provider: choice.provider, model: choice.model, name, costUsd: estimateCostUsd(priceFor(choice.provider, choice.model, record.prices), { inputTokens, outputTokens }) };
 }

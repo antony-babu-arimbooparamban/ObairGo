@@ -15,7 +15,7 @@ function workspaceWithJobs(){
 test('a new workspace starts empty and needs onboarding',()=>{
  const s=emptyWorkspace();
  assert.deepEqual([s.jobs,s.documents,s.resume,s.onboarded,s.profileSaved],[[],[],null,false,false]);
- assert.ok(Object.entries(s.profile).every(([k,v])=>k==='reviewed'?v===false:v===''));
+ assert.ok(Object.entries(s.profile).every(([k,v])=>k==='reviewed'?v===false:k==='sources'?Object.keys(v).length===0:Array.isArray(v)?v.length===0:v===''));
  assert.deepEqual(hydrateWorkspace(null),emptyWorkspace());
 });
 test('manual jobs have no fabricated analysis and survive stage changes and reload',()=>{

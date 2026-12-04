@@ -12,9 +12,9 @@
 
 | | |
 | --- | --- |
-| **Stage** | Frontend done; **backend foundation done** (2026-12-04): local MongoDB, API routes, encrypted API keys, provider connection test, per-task models, usage tracking and limits. Design ~95%, frontend UI ~90%, backend ~35% (no AI features yet: resume parsing, matching, generation, Apify); whole product roughly 50%. |
-| **Working on** | Backend phase 1 finished and committed. The workspace now lives in MongoDB; browser data migrates once. |
-| **Next** | Resume parsing (D22–D24, files in GridFS D42) → job match and generation (D25–D28) → Apify (D29–D32). Owner confirms the order. |
+| **Stage** | Frontend done; backend foundation done; **resume upload and AI parsing done** (2026-12-04): PDF/DOCX into GridFS, the reading model fills a structured profile, AI suggestions only for headline/summary/skill groups, per-section compare on re-upload, summary rewrite. Design ~95%, frontend UI ~92%, backend ~50% (not yet: job match, generation, Apify); whole product roughly 60%. |
+| **Working on** | Resume parsing (D44–D51) finished and committed. Waiting for the owner to try it with a real key. |
+| **Next** | Job match and generation (D25–D28) → Apify (D29–D32). Ask the owner's questions for job match first. |
 | **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, all work committed, not pushed anywhere; public only when the whole project is complete, D34). **Node.js 22** (`.nvmrc`; run `nvm use`). |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
 
@@ -138,6 +138,19 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | D42 | **Uploaded resume files are stored in MongoDB (GridFS)**, so one backup covers everything. | Q40 → A. Built with resume parsing. |
 | D43 | **Node.js 22 LTS or newer.** The MongoDB driver 7 and OpenAI SDK need it; Node 20 reached end of life in April 2026. | Technical; recorded in `.nvmrc` and `package.json` engines. |
 
+**Round 4 answers (owner, 2026-12-04): resume parsing.** The owner chose A for every question except Q45 (B), and accepted the listed defaults.
+
+| # | Decision | Notes |
+| --- | --- | --- |
+| D44 | **Structured profile.** Experience, education, projects and certifications are lists of entries (one card each: title, company, place, dates, bullet points). Skills and languages are chips. The Profile screen is updated in Figma first, then coded. | Q41 → A. Earlier free-text profiles are kept as text inside the new shape. |
+| D45 | **What the AI may add.** Values written in the resume are "From resume". The AI may suggest a headline, a summary and skill groups, marked "AI suggestion", which the user approves. It never invents employers, job titles, dates, degrees or numbers. | Q42 → A. |
+| D46 | **Parsing starts automatically after upload.** The expected cost is shown on the upload screen before the file is chosen. | Q43 → A. Applies D21 (estimate first) to parsing without an extra click. |
+| D47 | **Uploading a new resume when a profile exists** shows a per-section comparison with "Keep mine" and "Use new"; the user's edits are kept by default. | Q44 → A. |
+| D48 | **The PDF file itself goes to the AI**, which reads its layout (two-column resumes) and scanned pages. DOCX is turned into text on this computer first. If the chosen model cannot take files, the extracted text is sent instead. | Q45 → B. **Revises D23:** scanned PDFs are read by the AI; there is still no separate OCR engine. |
+| D49 | **New profile fields:** total experience, current CTC, expected CTC and preferred locations. CTC never appears in a generated resume. Date of birth, gender, marital status and photos are not stored; the parser skips them. | Q46 → A. |
+| D50 | **"Rewrite with AI" for the summary** is built in this phase, using the writing model, with the cost shown first and accept/reject. | Q47 → A. |
+| D51 | **Defaults the owner accepted:** 10 MB file limit; DOCX read with `mammoth`; the same file is never paid for twice (the parse result is reused); without an AI key the file is still saved and details can be entered by hand; one master resume, so a new upload replaces the old file (D24). | Listed with the round 4 questions; no objection. |
+
 ---
 
 ## 6. Information architecture (v0.2, in progress)
@@ -234,6 +247,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 - **Current review board:** `51:6910` (START HERE). The file has **57 current screen/state layouts**, excluding component masters, archives and the review board: 17 core desktop + 3 dialogs + 20 feedback states + 15 mobile + 1 compact + 1 Dark.
 - **Sections:** Website `14:134`; Onboarding `21:327`; App/Dashboard/Jobs/entry `24:531`; Library/Connectors `35:3339`; Profile/Appearance `37:3748`; Document studio `38:4360`; States `43:5012`; Mobile workspace `44:5406`; Mobile setup/preferences `46:6045`; Dark `46:6335`; compact sidebar `50:6511`; dialogs `50:6423`; new app patterns `51:6528`; Archive `51:6527`. All remain on the one ObairGo page.
 - **Core screens:** Home `14:135`; Welcome `21:328`; Connect AI `21:397`; Upload resume `22:473`; Review profile `37:4134`; Dashboard `24:532`; Jobs `25:697`; Add job link `27:1483`, search `27:1959`, manual `41:5167`; Applications `35:3340`; Connectors `36:3555`; Profile `37:3749`; Appearance `38:4229`; ATS editor `38:4361`; cover letter `42:4820`; email draft `42:4935`.
+- **Resume parsing designs (D44–D51, round 4):** cost note on Upload resume `65:6498`; AI suggestion panel `66:6500`; Role editor `66:6555`; Job preferences card `66:6579`; Compare Row component `67:6583`; Compare dialog `67:6599`. All on the one ObairGo page.
 - **Other views:** Dark dashboard `46:6336`; compact dashboard `50:6512`; Add MCP `50:6424`; match explanation `50:6463`; change stage `50:6482`. Detailed mobile/state IDs are in docs/DESIGN.md.
 - **Website preview:** Screen slot `14:211` now contains editable Jobs sidebar clone `51:6529`, scaled to 1040 px wide. Earlier clone `26:1315` was replaced.
 - **Preserved earlier explorations:** Applications `29:2457`, Connectors `31:2812`, Profile `32:3026` are in Archive. Use the v0.3 IDs above for current work.
@@ -305,6 +319,8 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-04 | **Round 2: owner answered 20 questions** → decisions D15–D34 (28 px app titles, Inter everywhere, empty first run, OpenAI + Anthropic, per-task models, encrypted keys in MongoDB, cost warnings, AI parses the whole resume, PDF/DOCX without OCR, one master resume, link fallback chain, weighted match formula, 85% target, one ATS template as DOCX + PDF, Apify by API token, researched site list, candidate's city, 25 results, local MongoDB only, public only when complete). Owner will name the next priority. |
 | 2026-12-04 | **UI fixes (owner's first priority).** App titles 28 px with 20 px section/card titles (D15). Workspace starts empty and app pages redirect to onboarding, with "Skip setup for now" (D17); stored design examples are dropped; Dashboard chart now built from real stage history; empty states for Dashboard, Jobs, Applications and Profile. All 321 Figma SVGs downloaded; the Jobs match ring is now a CSS ring that fills to the score. Figma: 14 text styles and all text layers switched to Inter (D16). 14 unit tests and the browser check pass; checked Light/Dark at 1440 and 375 px. Commits `3a51da0` (earlier code), then this change. |
 | 2026-12-04 | **Round 3 + backend phase 1.** Owner chose the backend next and answered 8 questions → D35–D43. Built: MongoDB data layer (`src/lib/server/store.js`) and API routes under `src/app/api/`; AES-256-GCM key storage with an auto-created `OBAIRGO_SECRET_KEY`; key test that lists models (saved only after it works); per-task models with Haiku 5.5 / Opus 5.5 defaults; an AI task runner that records token usage and estimated cost; Connectors rebuilt with provider cards, "Models for each task" and "Usage and limits"; "Start MongoDB" screen; one-time browser migration; unsaved changes sent with keepalive when a page closes. API accepts only localhost, same-origin JSON requests. Node 22. 30 unit tests (MongoDB tests use throw-away `obairgo_test_*` databases) and the browser check (own server, throw-away `obairgo_e2e_*` database) pass; production build passes. |
+| 2026-12-04 | **Round 4: resume parsing questions** answered → D44–D51 (structured profile, AI suggestions only for headline/summary/skill groups, automatic parsing with the cost shown first, per-section compare on re-upload, PDF sent to the AI, CTC and preferred-location fields, summary rewrite, accepted defaults). |
+| 2026-12-04 | **Resume upload and parsing built (D44–D51).** Figma first (IDs in §8), then code. Upload goes to GridFS (`resumeFiles`), the same file is never stored or paid for twice, a new file replaces the old one. Text is extracted locally (pdfjs for PDF, mammoth for DOCX). The reading model gets the PDF itself (or the text for DOCX / models without PDF input) and answers with a strict JSON schema; facts are copied, only headline, summary and skill groups may be AI suggestions. Upload step shows the cost first and a 5-step reading card; Profile page rebuilt with entries, chips, Job preferences (CTC never in a generated resume), "Rewrite with AI" with accept/reject, and a per-section compare dialog ("Keep mine" by default). Without a key the file is kept and details are entered by hand. Build, 41 unit tests and the browser check pass; checked in the browser at 1440 px and 375 px, Light and Dark, with fictional resumes and a simulated reading (no paid API call). |
 
 ---
 
@@ -365,6 +381,18 @@ Asked to the owner as questions 1–8 before the backend; recorded here as Q33�
 | Q39 | Default monthly limit? | Owner: most users are on free/Plus/Pro plans; show each user's limit in a section; cheapest good model for parsing (D41) |
 | Q40 | Where to keep resume files? | A: MongoDB GridFS (D42) |
 
+### Answered (2026-12-04, round 4: resume parsing)
+
+| # | Question | Answer |
+| --- | --- | --- |
+| Q41 | Profile shape? | A: structured entries (D44) |
+| Q42 | What may the AI add? | A: suggestions for headline, summary, skill groups only (D45) |
+| Q43 | When does parsing start? | A: automatically, cost shown first (D46) |
+| Q44 | New resume when a profile exists? | A: per-section compare (D47) |
+| Q45 | How is the resume sent? | B: the PDF file itself (D48) |
+| Q46 | New fields? | A: experience years, CTC, preferred locations (D49) |
+| Q47 | Summary rewrite now? | A: yes (D50) |
+
 ### Still open
 
 | # | Question |
@@ -377,20 +405,21 @@ Asked to the owner as questions 1–8 before the backend; recorded here as Q33�
 
 Next.js App Router, JavaScript and CSS cover Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. `/connections` redirects to Connectors. See [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
 
-- **Data lives in local MongoDB (D35).** Database `obairgo` (or `MONGODB_URI` in `.env.local`, local hosts only). Collections: `settings` (`workspace`: onboarding, preferences, MCP definitions, resume metadata, job/document order; `ai`: task models, monthly limit), `profile`, `jobs`, `documents`, `providers` (encrypted key, key hint, live model list, OpenAI prices), `usage` (one record per AI call: task, model, tokens, estimated cost).
+- **Data lives in local MongoDB (D35).** Database `obairgo` (or `MONGODB_URI` in `.env.local`, local hosts only). Collections: `settings` (`workspace`: onboarding, preferences, MCP definitions, job/document order; `ai`: task models, monthly limit), `profile`, `jobs`, `documents`, `providers` (encrypted key, key hint, live model list, OpenAI prices), `usage` (one record per AI call: task, model, tokens, estimated cost), `resume` (one record `master`: file details, sha256, extracted text, reading status, the AI draft and whether it was used) and the GridFS bucket `resumeFiles` (the file itself).
 - **Browser ↔ server:** `WorkspaceProvider` loads `GET /api/workspace` and keeps the same `update()` API. Each change is diffed against the last saved copy (`workspaceDiff`) and sent to `POST /api/workspace`; failed saves stay on the page and retry. Only the theme is cached in localStorage (`obairgo.preferences`). Earlier browser data imports once (D37).
 - **API keys (D20, D36):** AES-256-GCM with the provider id as associated data; `OBAIRGO_SECRET_KEY` is created on first start by `src/instrumentation.js`. A pasted key is tested by listing models and saved only if it works. The browser only ever sees `••••` + last four characters.
-- **AI:** `src/lib/server/ai-providers.js` has one adapter per provider (official `@anthropic-ai/sdk` and `openai` SDKs). Anthropic calls stream, send `effort` only to models that support it, and use server-side refusal fallbacks (`fallbacks: "default"`) on Opus 5.5 / Sonnet 5.5 / Fable. `src/lib/server/ai.js` resolves each task's model, runs a task and records usage; `estimateTask` gives the pre-generation estimate (D21). No AI feature calls them yet.
+- **AI:** `src/lib/server/ai-providers.js` has one adapter per provider (official `@anthropic-ai/sdk` and `openai` SDKs). Anthropic calls stream, send `effort` only to models that support it, and use server-side refusal fallbacks (`fallbacks: "default"`) on Opus 5.5 / Sonnet 5.5 / Fable. Both adapters accept a PDF file block and a JSON schema. `src/lib/server/ai.js` resolves each task's model, runs a task (trying file + schema, then text, then no schema, moving on only after a 400 that is not billed) and records usage; `taskPreview` gives the usual cost shown before a call (D21).
+- **Resume (D44–D51):** `src/lib/server/resume.js` (upload, type check by magic bytes, 10 MB, 20 pages, text extraction, reading with a one-at-a-time claim, draft settle), `resume-prompt.js` (schema and rules: copy facts exactly; no date of birth, gender, salary), `profile-ai.js` (summary rewrite from facts only, no contact details or CTC). Routes: `GET/POST /api/resume`, `POST /api/resume/parse`, `POST /api/resume/draft`, `POST /api/profile/summary`. The structured profile model (entries, chips, sources, total experience from dates, compare and merge) is in `src/lib/profile.js`, shared by browser and server. The browser never receives the extracted text.
 - **API safety:** every route accepts only localhost `Host` headers, rejects other origins, and requires JSON for writes (no CORS headers). Request sizes are capped.
 - Starts empty (D17); the fictional jobs live only in `src/lib/home-preview.js` for the Home illustration.
-- Not built yet: resume upload/parsing, job link fetch, matching, generation, DOCX/PDF export, Apify search, MCP connections.
-- Checks (2026-12-04): production build, 30 Node tests and `npm run test:browser` pass.
+- Not built yet: job link fetch, matching, generation, DOCX/PDF export, Apify search, MCP connections. Scanned PDFs are read by the AI only (no local OCR).
+- Checks (2026-12-04): production build, 41 Node tests and `npm run test:browser` pass. A real paid reading has not been run; the owner should try one with their key.
 
 ## 11. Next steps
 
-As of 2026-12-04, after backend phase 1. The owner confirms the order.
+As of 2026-12-04, after resume parsing. The owner confirms the order.
 
-1. **Resume:** upload PDF/DOCX into GridFS (D42), extract text (no OCR, D23), AI parses the whole resume with the reading model (D22, D38), profile review with source badges, one master resume (D24). Show the cost estimate first (D21).
+1. **Owner check:** upload a real resume with a connected key and report anything the reading got wrong.
 2. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation with the writing model, DOCX + PDF export (D28).
 3. **Apify:** research which job-board actors work (D30), let the owner pick (Q32), then search by API token (D29) in the candidate's city (D31), 25 results (D32). The Apify token gets the same encrypted storage as AI keys.
 4. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33). Do not push or publish without explicit instruction.
@@ -402,10 +431,10 @@ As of 2026-12-04, after backend phase 1. The owner confirms the order.
 ```
 ObairGo/
 ├── src/app/               App Router pages, root layout and CSS
-├── src/app/api/           local API: workspace, import, health, AI providers, usage
+├── src/app/api/           local API: workspace, import, health, AI providers, usage, resume, profile summary
 ├── src/components/        shared shell, UI controls, page components, database setup screen
-├── src/lib/               workspace model, AI catalog (tasks, defaults, prices), API client
-├── src/lib/server/        server only: MongoDB, encryption, AI adapters and runner, request guard
+├── src/lib/               workspace and profile models, AI catalog (tasks, defaults, prices), API client
+├── src/lib/server/        server only: MongoDB, encryption, AI adapters and runner, resume reading, request guard
 ├── src/instrumentation.js creates OBAIRGO_SECRET_KEY on first start
 ├── public/                original Figma assets/fonts after download
 ├── scripts/               asset download/check and browser verification

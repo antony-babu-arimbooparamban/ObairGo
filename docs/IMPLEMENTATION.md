@@ -1,6 +1,6 @@
 # Implementation
 
-Updated 2026-12-04. The complete frontend page set is coded from the Figma references, and the local backend (MongoDB, API routes, encrypted API keys, per-task models, usage and limits) is in place. The production build, 30 unit tests and the browser check pass. Since 2026-12-04 the workspace starts empty (D17), app page titles are 28 px (D15) and all original Figma assets are present.
+Updated 2026-12-04. The complete frontend page set is coded from the Figma references, the local backend (MongoDB, API routes, encrypted API keys, per-task models, usage and limits) is in place, and resume upload and AI parsing into a structured profile work (D44–D51). The production build, 41 unit tests and the browser check pass. Since 2026-12-04 the workspace starts empty (D17), app page titles are 28 px (D15) and all original Figma assets are present.
 
 ## Pages and working local behavior
 
@@ -13,12 +13,12 @@ Updated 2026-12-04. The complete frontend page set is coded from the Figma refer
 | `/documents/[id]` | Resume/letter text editing, email composer, save/restore version history, TXT download, print/PDF and user-initiated mail app handoff |
 | `/connectors` | Provider cards (save and test key, test again, remove key), models for each task, usage and monthly limit, HTTPS MCP definitions, database status with Test connection, and workspace backup |
 | `/connections` | Redirect to `/connectors` |
-| `/profile` | Editable profile, badges for what the user added or edited, review confirmation and local save |
+| `/profile` | Structured profile: personal details, summary with "Rewrite with AI" (cost shown first, accept or keep yours), skill chips and skill groups, experience/education/project/certification entries with an inline editor, languages, links and job preferences (total experience from dates, CTC, notice period, work mode, preferred locations). Source badges per field, the source resume with Replace, a per-section compare dialog for a new resume, review confirmation and save |
 | `/appearance` | Light/Dark/System, accent and reduced-motion preferences |
 | `/onboarding` | Welcome, with "Skip setup for now". App pages redirect here until setup is finished or skipped |
 | `/onboarding/connect` | The same provider cards as Connectors: keys are tested and saved encrypted |
-| `/onboarding/upload` | PDF/DOCX selection, 10 MB validation, or continue to enter details by hand |
-| `/onboarding/review` | Reviewed profile save and Dashboard handoff |
+| `/onboarding/upload` | Cost note, drop or browse a PDF/DOCX (10 MB), upload and automatic reading with a 5-step progress card and a live preview; without AI the file is kept and details are entered by hand |
+| `/onboarding/review` | The Profile form filled from the reading; save opens the Dashboard |
 
 The root now serves Home instead of redirecting to Dashboard. The sidebar and mobile drawer link to implemented destinations. Documents activate Applications in the shared shell. Editing documents/profile warns about unsaved changes when leaving through links or closing the tab.
 
@@ -28,11 +28,13 @@ The server connects to `mongodb://127.0.0.1:27017/obairgo`, or to `MONGODB_URI` 
 
 | Collection | Holds |
 | --- | --- |
-| `settings` | `workspace`: onboarding, preferences, MCP definitions, resume metadata, job and document order. `ai`: model per task, monthly limit |
+| `settings` | `workspace`: onboarding, preferences, MCP definitions, job and document order. `ai`: model per task, monthly limit |
 | `profile` | The single profile (`_id: "me"`) |
 | `jobs`, `documents` | One record per job and per document (with its latest 20 versions); removing a job removes its documents |
 | `providers` | One record per AI provider: encrypted key, last four characters, live model list, OpenAI prices typed by the user |
 | `usage` | One record per AI call: task, model, tokens, estimated cost, month |
+| `resume` | One record `master`: file name, size, type, sha256, GridFS id, pages, words, extracted text (never sent to the browser), reading status, model and cost, the AI draft and whether it was applied or dismissed |
+| `resumeFiles` (GridFS) | The resume file itself; replaced when a different file is uploaded |
 
 `WorkspaceProvider` loads `GET /api/workspace`. Each change is compared with the last saved copy (`workspaceDiff` in `src/lib/workspace.js`), and only the difference is sent to `POST /api/workspace`, 150 ms after the last edit. Failed saves stay on the page and retry with backoff; leaving the page while a save is pending asks first, and closing it sends the pending change with a keepalive request. The server sanitizes every value again and enforces the 200-job and 200-document limits. Only the theme is cached in localStorage so the page does not flash.
 
@@ -48,8 +50,12 @@ The server connects to `mongodb://127.0.0.1:27017/obairgo`, or to `MONGODB_URI` 
 | `/api/ai` | `GET` provider status and task models, `PATCH` task models and OpenAI prices |
 | `/api/ai/providers/[id]` | `POST` save and test a key (or test the saved key), `DELETE` remove the key |
 | `/api/ai/usage` | `GET` this month's usage, `PUT` monthly limit |
+| `/api/resume` | `GET` resume details, a draft waiting for review, and the reading and writing models with their usual cost; `POST` upload (multipart, 10 MB) |
+| `/api/resume/parse` | `POST` read the resume with the reading model (409 while a reading runs; a finished draft is reused) |
+| `/api/resume/draft` | `POST` `{action: "applied" \| "dismissed"}` |
+| `/api/profile/summary` | `POST` rewrite the summary with the writing model from profile facts only |
 
-Every route accepts only localhost `Host` headers (DNS rebinding protection), rejects requests from other origins, and requires `application/json` for writes, so other websites cannot call it. No CORS headers are sent.
+Every route accepts only localhost `Host` headers (DNS rebinding protection), rejects requests from other origins, and requires `application/json` for writes (the upload route accepts only `multipart/form-data`), so other websites cannot call it. No CORS headers are sent.
 
 ### API keys and AI (D18–D21, D36–D41)
 
@@ -58,11 +64,12 @@ Every route accepts only localhost `Host` headers (DNS rebinding protection), re
 - **Models (D19, D38, D39):** the lists come from the provider. Tasks: Reading and analysis (default `claude-haiku-5-5`) and Writing (default `claude-opus-5-5`). A choice falls back to the default if its provider is removed.
 - **Calls:** `src/lib/server/ai-providers.js` uses the official SDKs. Anthropic requests stream, send `effort` only to models that support it, and on Opus 5.5, Sonnet 5.5 and Fable use server-side fallbacks so a declined request is retried on the recommended model. OpenAI uses the Responses API.
 - **Cost (D21, D40, D41):** Anthropic prices are in `src/lib/ai-catalog.js` (checked 2026-11-03); OpenAI prices are typed per model. `runAiTask` records every call in `usage`; `estimateTask` counts input tokens before a call. The monthly limit is optional, warns at 80% and over 100%, and never blocks.
-- Not used by any feature yet: resume parsing and generation will call `estimateTask` and `runAiTask`.
+- **Resume reading (D44–D51):** the reading model gets the PDF as a document block (Anthropic) or `input_file` (OpenAI) plus a strict JSON schema; DOCX, and models without PDF input, get the locally extracted text. If a model refuses the file or the schema with a 400 (not billed), the next attempt drops it. Facts are copied exactly; only headline, summary and skill groups may be AI suggestions, and skill groups use only skills from the resume. Date of birth, gender, salary and similar are left out by the prompt and dropped again by `profileFromParsed`. Scanned PDFs have no local text but are still read by the AI.
+- **Summary rewrite:** uses the writing model with profile facts only (no contact details or CTC) and is never applied until the user chooses "Use this".
 
 A new workspace is empty: no profile, jobs, documents or scores (D17). Design examples that earlier versions stored (`sample: true` jobs, documents and resume, and the unsaved fictional profile) are dropped when the workspace loads; the user's own records stay. The fictional jobs now live only in `src/lib/home-preview.js`, for the Home page illustration. Manual jobs remain unanalysed, without generated files. Every count and the chart come from the user's own records.
 
-Resume extraction and parsing, job-link fetching, matching, generation, live job-board search and DOCX conversion are not implemented. Resume selection retains only a filename/size, not file contents (files will go into GridFS, D42), and never pretends parsing completed. MCP definitions are preferences, not verified connections.
+Job-link fetching, matching, generation, live job-board search and DOCX export are not implemented. MCP definitions are preferences, not verified connections.
 
 TXT and JSON downloads are native browser exports. Print/save-PDF uses the browser print dialog. Mail handoff fills recipient/subject/body only; the user attaches files and chooses to send in their mail client. Exports include personal profile and application text. No email is sent by this application.
 
@@ -79,9 +86,9 @@ npm run build
 npm run dev
 ```
 
-Open http://127.0.0.1:3000. With MongoDB running and Chrome installed, run `npm run test:browser`. It starts its own `next dev` on port 3100 with a temporary `obairgo_e2e_*` database, a random secret key and a separate build folder (`.next-e2e`), and removes the database afterwards; set `OBAIRGO_TEST_URL` to test a server you already started. It covers the browser-data migration, page routes, original asset loading, manual job/stage persistence, email edits, appearance, Connectors (limit, invalid key not saved, non-JSON writes refused), mobile overflow and drawer dismissal; it saves screenshots under `/tmp/obairgo-ui-checks` (or `OBAIRGO_TEST_OUTPUT`). **Passed on 2026-12-04.**
+Open http://127.0.0.1:3000. With MongoDB running and Chrome installed, run `npm run test:browser`. It starts its own `next dev` on port 3100 with a temporary `obairgo_e2e_*` database, a random secret key and a separate build folder (`.next-e2e`), and removes the database afterwards; set `OBAIRGO_TEST_URL` to test a server you already started. It covers the browser-data migration, page routes, original asset loading, manual job/stage persistence, email edits, Connectors (limit, invalid key not saved, non-JSON writes refused), resume upload without AI (file kept, a non-resume refused), adding an experience entry and skills and saving the profile, appearance, mobile overflow and drawer dismissal; it saves screenshots under `/tmp/obairgo-ui-checks` (or `OBAIRGO_TEST_OUTPUT`). **Passed on 2026-12-04.**
 
-Completed here: production build with all routes (API routes are dynamic) and **30 unit tests**. Workspace tests cover validation/URL deduplication, the empty first run, job persistence/stages, cascade removal, email version metadata, history retention, defensive hydration, the weekly chart, legacy migration, connector URL restrictions and mail encoding. Backend tests cover encryption and the secret-key file, cost estimates and limits, the change diff, the MongoDB address check, the request guard, sync and import against a temporary `obairgo_test_*` database, and connecting, choosing models, running a task and recording usage with fake providers (no real API calls).
+Completed here: production build with all routes (API routes are dynamic) and **41 unit tests**. Workspace tests cover validation/URL deduplication, the empty first run, job persistence/stages, cascade removal, email version metadata, history retention, defensive hydration, the weekly chart, legacy migration, connector URL restrictions and mail encoding. Backend tests cover encryption and the secret-key file, cost estimates and limits, the change diff, the MongoDB address check, the request guard, sync and import against a temporary `obairgo_test_*` database, and connecting, choosing models, running a task and recording usage with fake providers (no real API calls). Resume tests cover PDF/DOCX text extraction, type and size checks, the same file not stored or read twice, reading with the PDF and falling back to text, the no-AI path, the draft being offered once, and the summary rewrite. Profile tests cover legacy conversion, AI suggestions limited to resume skills, total experience with overlapping roles, compare (including a renamed role) and merge.
 
 Assets: `npm run assets:check` reports all 321 original Figma SVGs and the Inter font present (downloaded 2026-12-04). Checked in the browser on 2026-12-04 at 1440 px and 375 px, Light and Dark: no broken images, no horizontal overflow, app titles 28 px.
 

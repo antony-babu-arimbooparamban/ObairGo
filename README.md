@@ -42,7 +42,9 @@ Implemented pages: Home, Dashboard, Jobs, Applications, Connectors, Profile, App
 
 Connectors: paste an OpenAI or Anthropic API key; ObairGo tests it by listing your models and saves it encrypted only if it works. Choose a model for reading (default Claude Haiku 5.5, the cheapest good option) and for writing (default Claude Opus 5.5). **Usage and limits** shows this month's estimated spend and lets you set a monthly limit that warns at 80%. API usage is billed by the provider and is separate from ChatGPT or Claude free, Plus and Pro plans.
 
-**Production build, 30 unit tests and the browser check (`npm run test:browser`) pass.** Resume parsing, job matching, AI generation and live board search are next. Exports contain your profile and application text.
+Resume: upload a PDF or DOCX (up to 10 MB). Your reading model reads the whole file (PDF pages are sent as they are, so layout and scanned pages are read too) and fills a structured profile: contact details, experience, education, projects, certifications, skills, languages and job preferences. Every value shows where it came from. The AI may only suggest a headline, a summary and skill groups, marked "AI suggestion"; it never invents employers, titles, dates, degrees or numbers. The usual cost is shown before you upload, and the same file is never paid for twice. Uploading a new resume later shows what changed per section, and your own edits stay unless you choose the new version. Without a connected AI the file is still kept and you enter your details by hand. Current and expected CTC are stored for application forms but never appear in a generated resume; date of birth, gender, marital status and photos are not stored.
+
+**Production build, 41 unit tests and the browser check (`npm run test:browser`) pass.** Job matching, AI generation and live board search are next. Exports contain your profile and application text.
 
 All 321 original Figma SVGs are present. Typography uses Inter throughout, in the app and in the Figma file; app page titles are 28 px. The Inter variable font and its OFL license are included locally. `npm run test:browser` starts its own server with a temporary database and removes it afterwards. See [implementation status and checks](docs/IMPLEMENTATION.md).
 
@@ -74,8 +76,9 @@ Job hunting means rewriting the same resume over and over, guessing which keywor
 - [x] Local MongoDB storage, with a one-time move of earlier browser data
 - [x] Connect ChatGPT and/or Claude with your own API key: tested, stored encrypted, models listed live
 - [x] Choose a model per task; see estimated usage and set a monthly limit
-- [ ] Upload a resume (PDF/DOCX) and parse it into profile fields
-- [ ] AI fills fields the parser missed, with clear "from resume / AI-filled / empty" labels
+- [x] Upload a resume (PDF/DOCX) and parse it into a structured profile with your reading model
+- [x] Clear "from resume / AI suggestion / needs you" labels; AI suggests only headline, summary and skill groups
+- [x] Compare a new resume with your profile section by section; rewrite the summary with AI
 - [x] Review and save the profile to local MongoDB
 
 ### Phase 2: Job match and tailored applications
@@ -99,8 +102,9 @@ The complete editable design draft is ready for review: **17 core desktop screen
 | Layer | Choice |
 | --- | --- |
 | App | Next.js (JavaScript), single-user, runs locally on Node.js 22+ |
-| Database | MongoDB (local), official Node.js driver |
+| Database | MongoDB (local), official Node.js driver; resume files in GridFS |
 | AI | OpenAI and Anthropic APIs, with the user's own keys |
+| Resume text | pdf.js (PDF) and mammoth (DOCX), extracted locally |
 | Job search | Apify, via MCP |
 | Design | Figma |
 
