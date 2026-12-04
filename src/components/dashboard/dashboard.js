@@ -1,0 +1,51 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useWorkspace } from '../workspace-provider';
+import { addWorkspaceJob, workspaceStats } from '@/lib/workspace';
+import { activity, metrics, missingSkills, pipeline } from '@/lib/dashboard-data';
+import { Button, Icon, StageBadge } from '../ui/icon';
+import { AddJobDialog } from './add-job-dialog';
+
+function PanelHeading({ title, subtitle, children }) {
+  return <header className="panel-heading"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{children}</header>;
+}
+
+export default function Dashboard() {
+  const {state,update,ready,notify}=useWorkspace();
+  const router=useRouter();
+  const summary=workspaceStats(state);
+  const loaded=ready;
+  const currentPipeline=pipeline.map(item=>({...item,count:summary.counts[item.stage]}));
+  const currentMetrics=metrics.map((m,i)=>({...m,value:String([summary.applied,summary.responses,summary.counts.Interview,summary.average===null?'—':`${summary.average}%`,summary.files][i])}));
+  const [adding, setAdding] = useState(false);
+  const [url, setUrl] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState(false);
+  const recentRef = useRef(null);
+  const searchRef = useRef(null);
+  function saveDraft(draft) {
+    const result=addWorkspaceJob(state,draft,draft.id,draft.createdAt);
+    if(result.error){notify(result.error);return;}
+    const persisted=update(result.state);
+    if(persisted)notify('Job saved in this browser.');
+    setAdding(false);setUrl('');setFilter('All');
+  }
+  const jobs=state.jobs;
+  const visible = jobs.filter(job => (filter === 'All' || job.stage === filter) && `${job.role} ${job.company} ${job.location}`.toLowerCase().includes(query.toLowerCase()));
+  function showJobs(stage = 'All') { router.push(stage==='All'?'/jobs':`/jobs?stage=${encodeURIComponent(stage)}`); }
+  function searchJobs() { router.push('/jobs?add=search'); }
+  return <main id="main-content" className="dashboard" data-node-id="24:532">
+    <header className="page-heading"><div><h1>Good morning, {state.profile.name.split(/\s+/)[0] || 'there'}</h1><p>{summary.counts.Saved} saved jobs and {summary.counts.Interview} interviews in your workspace.</p><p className="sample-label">Local workspace · Includes labelled design examples</p></div><div className="heading-actions"><Button icon="imgIcon4" onClick={searchJobs}>Search jobs</Button><Button icon="imgIcon5" variant="primary" onClick={() => setAdding(true)} disabled={!loaded}>Add job</Button></div></header>
+    <section className="quick-add" aria-labelledby="quick-add-title"><span className="quick-add-icon"><Icon name="imgIconSparkles" size={22} /></span><div className="quick-add-copy"><h2 id="quick-add-title">Found a job? Paste the link.</h2><p>Save the job details now. Link extraction and AI analysis are coming next.</p></div><form className="quick-add-form" onSubmit={event => { event.preventDefault(); setAdding(true); }}><Icon name="imgIconLink" /><label className="sr-only" htmlFor="job-link">Job link</label><input id="job-link" type="url" value={url} onChange={event => setUrl(event.target.value)} placeholder="https://careers.northwind.example/jobs/frontend-engineer" /><Button variant="ai" icon="imgIconSparkles1" type="submit" disabled={!loaded}>Add job</Button></form></section>
+    <section className="metrics-grid" aria-label="Application statistics">{currentMetrics.map((metric, i) => <article className={`metric-card metric-${i}`} key={metric.label}><div className="metric-top"><span className="metric-icon"><Icon name={metric.icon} size={18} /></span><span className="metric-delta">{i !== 4 && <Icon name="imgIconTrendingUp" size={14} />}Design example</span></div><strong>{metric.value}</strong><span className="metric-label">{metric.label}</span></article>)}</section>
+    <div className="analytics-grid"><section className="panel pipeline-panel"><PanelHeading title="Pipeline" subtitle="By stage, all time"><button className="panel-link" onClick={() => showJobs()}>Open Jobs <Icon name="imgIconChevronRight" size={14} /></button></PanelHeading><div className="pipeline-bars">{currentPipeline.map(item => <button className="pipeline-row" key={item.stage} onClick={() => showJobs(item.stage)} aria-label={`Show ${item.stage} jobs`}><StageBadge stage={item.stage} /><span className="bar-track"><span className={`bar-fill bar-${item.stage.toLowerCase()}`} style={{ width: `${(item.count) / Math.max(1,...currentPipeline.map(p=>p.count)) * 100}%` }} /></span><span>{item.count}</span></button>)}</div><div className="pipeline-tip"><Icon name="imgIconTrendingUp1" /><span>Response rate {summary.applied?Math.round(summary.responses/summary.applied*100):0}% across your current pipeline.</span></div></section>
+    <section className="panel chart-panel"><PanelHeading title="Applications over time" subtitle="Design example · Last 8 weeks"><div className="chart-legend"><span><i />Applied</span><span><i />Responses</span></div></PanelHeading><div className="activity-chart" role="img" aria-label="Illustrative applications and responses over the last eight weeks. Exact values follow in an accessible table.">{activity.map(item => <div className="chart-column" key={item.week}><div className="chart-bars"><span title={`${item.applied} applied`} className="chart-bar chart-applied" style={{ height: `${item.applied / 12 * 144}px` }} /><span title={`${item.responses} responses`} className="chart-bar chart-response" style={{ height: `${Math.max(2, item.responses / 12 * 144)}px` }} /></div><span>{item.week}</span></div>)}</div><table className="sr-only"><caption>Illustrative application activity</caption><thead><tr><th>Week</th><th>Applied</th><th>Responses</th></tr></thead><tbody>{activity.map(row => <tr key={row.week}><td>{row.week}</td><td>{row.applied}</td><td>{row.responses}</td></tr>)}</tbody></table></section></div>
+    <div className="details-grid"><section className="panel recent-panel" ref={recentRef}><PanelHeading title="Recent jobs" subtitle="Your tracked opportunities"><button className="panel-link" onClick={() => router.push('/jobs')}>View all <Icon name="imgIconChevronRight" size={14} /></button></PanelHeading>{search && <div className="job-search"><label className="sr-only" htmlFor="search-jobs">Search your jobs</label><input id="search-jobs" ref={searchRef} placeholder="Search by role or company" value={query} onChange={event => setQuery(event.target.value)} /><select aria-label="Filter jobs by stage" value={filter} onChange={event => setFilter(event.target.value)}><option>All</option>{pipeline.map(item => <option key={item.stage}>{item.stage}</option>)}</select></div>}{filter !== 'All' && <button className="filter-reset text-button" onClick={() => setFilter('All')}>{filter} jobs · Clear filter</button>}<div className="jobs-table-wrap"><table className="jobs-table"><thead><tr><th>Job</th><th>Stage</th><th>Match</th><th>Files</th><th>Updated</th></tr></thead><tbody>{visible.map(job => <tr key={job.id}><td><button className="job-title-button" onClick={() => router.push(`/jobs?job=${job.id}`)}><span className="company-avatar">{job.company[0]}</span><span><strong>{job.role}</strong><small>{job.company} · {job.location || job.workMode || 'Location not set'}</small></span></button></td><td><StageBadge stage={job.stage} /></td><td><span className="match-value">{job.match !== null && <Icon name={job.match >= 75 ? 'imgEllipse' : job.match >= 70 ? 'imgEllipse2' : 'imgEllipse1'} size={8} themed={false} />}{job.match === null ? 'Not analyzed' : `${job.match}%`}</span></td><td><span className="files-value"><Icon name="imgIconFile" size={14} />{state.documents.filter(d=>d.jobId===job.id).length || 'None yet'}</span></td><td className="updated-cell">{job.updated}</td></tr>)}</tbody></table></div>{!visible.length && <div className="empty-state"><h3>No jobs found</h3><p>Try a different search or clear your filters.</p><Button onClick={() => { setQuery(''); setFilter('All'); }}>Clear filters</Button></div>}</section>
+    <section className="panel skills-panel"><PanelHeading title="Skills you miss most" subtitle="Sample skill gaps from the design" /><div className="skill-list">{missingSkills.map(skill => <div className="skill-row" key={skill.name}><div><span>{skill.name}</span><small>in {skill.count} jobs</small></div><span className="bar-track"><span className="skill-fill" style={{ width: `${skill.count / 6 * 100}%` }} /></span></div>)}</div><div className="skills-tip"><Icon name="imgIconSparkles2" /><span>Learning GraphQL would raise your match on 6 jobs.</span></div></section></div>
+    {adding && <AddJobDialog initialMethod={url?'link':'manual'} initialUrl={url} existing={jobs} onSave={saveDraft} onClose={() => setAdding(false)} />}
+
+  </main>;
+}

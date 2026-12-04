@@ -19,3 +19,8 @@ storage/
 # Logs and OS files
 *.log
 .DS_Store
+
+# Temporary asset downloads and local test artifacts
+*.download
+*.download.css
+.test-artifacts/

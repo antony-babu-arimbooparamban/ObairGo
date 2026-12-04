@@ -12,9 +12,9 @@
 
 | | |
 | --- | --- |
-| **Stage** | Design (Figma). No application code yet, on purpose. |
-| **Working on** | Redesign v0.2 after the owner's review of v0.1. Components are done; the Home page is half built. The build was paused to ask the open questions; **all 8 are now answered** (decisions D6–D13 in §5). |
-| **Next** | Resume the Figma build with the answers: finish Home, welcome screen, Onboarding, Dashboard, Jobs, Applications, Connectors, Profile (with Light/Dark/System theme) → design review → only then start development (Next.js + local MongoDB). |
+| **Stage** | Incremental Next.js implementation, explicitly requested by the owner after the Figma draft. |
+| **Working on** | Step 1 source prepared: Next.js JavaScript setup, shared navigation shell, responsive Dashboard, themes, search/filter and manual browser drafts. Production build and five unit tests passed with cached dependencies; original asset/font downloads and browser verification remain blocked by environment restrictions. See docs/IMPLEMENTATION.md. |
+| **Next** | Install dependencies and download assets with network access → production build and desktop/mobile/Dark visual verification → full Jobs workspace, then the remaining modules and MongoDB/AI integrations. |
 | **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, not pushed anywhere yet) |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
 
@@ -54,7 +54,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 ## 3. How the owner wants us to work (rules)
 
 1. **Gather information and ask first, build second.** Collect everything, ask the open questions, record answers here, then build. (Owner's feedback, 2026-12-03.)
-2. **Figma first.** Design → discuss → develop. No code until the design is reviewed.
+2. **Figma first.** The owner has now explicitly asked to generate the Next.js code one module at a time from the completed design draft (2026-12-03). This authorizes implementation; continue using Figma as the visual source.
 3. **Commit every change** to git with a clear message. **Do not push or create a public GitHub repo** without the owner's explicit OK.
 4. **Talk to the owner in Malayalam** (they mix in English terms). Repo docs are in English.
 5. **Keep this file current** (see the rule at the top).
@@ -67,7 +67,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 - **Background always pure white `#FFFFFF`.** They disliked the warm off-white palette of v0.1.
 - **Keep the primary green, but use gradients as much as possible** (buttons, highlights, banners, rings).
 - **No dark/black surfaces** (they disliked the dark sidebar and dark hero card).
-- **Navigation:** top bar with **Dashboard · Jobs · Applications · Connectors**. **Profile is only an avatar icon** in the nav. No "Add job link" nav section. No "Claude connected" status widget.
+- **Navigation (latest instruction, D14):** a light **left sidebar** for **Dashboard · Jobs · Applications · Connectors**. Profile opens through the footer avatar; Appearance is also available in the footer. No separate "Add job link" nav section or "Claude connected" status widget. This supersedes the earlier app top-bar decision. The public Home website keeps its own top navigation.
 - **New logo** (they disliked the v0.1 "O + arrow" mark, which they called the "orbit" logo).
 - **Jobs:** every job is its own **inner tab** in a history list, a **small dashboard** of searched jobs on top, a **+ button** to add a job (link, search or manual). Selecting a job shows **everything for it in one view**: job dashboard, applied status, generated resume and letter ("creatives"), job profile/JD, resume match. **Minimum clicks, minimal inner navigation.**
 - **Applications:** a library of all created resumes and letters (they also appear inside each job).
@@ -90,12 +90,13 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | D5 | **Color meaning:** green = brand / matched / success; violet = anything AI-generated; blue = came from the resume; amber = needs the user; red = missing | Users can see at a glance where data came from. |
 | D6 | **"JD coding" = cover letter + recruiter email draft.** Each job gets three generated "creatives": ATS resume, cover letter, email draft | Owner's answer, 2026-12-03. |
 | D7 | **Single-user, local.** No sign-up/login screens; the avatar opens the one local profile | Owner's answer. Simplest for an open-source app. |
-| D8 | **Theme: Light / Dark / System + accent colors.** Light (white) is the default | Owner's answer. Needs a Dark mode in the Figma color variables. |
+| D8 | **Theme: Light / Dark / System + accent colors.** Light (white) is the default | Owner's answer. Dark variable mode and a full Dark dashboard now exist; owner review is pending. |
 | D9 | **Manual application stages:** Saved → Applied → Interview → Offer → Rejected. "Responses" on the Dashboard = jobs that reached Interview, Offer or Rejected | Owner's answer. Email-based tracking is not planned. |
 | D10 | **Framework: Next.js** (one full-stack JavaScript app) with local MongoDB | Owner's answer. |
 | D11 | **Job boards via Apify:** LinkedIn, Indeed, Naukri, Google Jobs, **Apna**, plus other strong but less-known job sites. The exact extra list depends on which Apify actors exist and work (to research before development) | Owner's answer. |
 | D12 | **License: Apache-2.0** | Owner's answer. The official LICENSE text gets added before the repo goes public. |
 | D13 | **Home page = both** a public website (for example on GitHub Pages: what ObairGo is, how to install) **and** a short welcome screen inside the local app that leads into onboarding | Owner's answer. |
+| D14 | **App navigation moves to a light left sidebar.** Retain Dashboard, Jobs, Applications and Connectors; profile via avatar. Study existing work and continue design-first in Figma | Owner's latest instruction, 2026-12-03. Supersedes the earlier app top navigation; website navigation stays separate. |
 
 ---
 
@@ -109,7 +110,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 1. **Connect AI** — OpenAI and/or Anthropic key, model, test connection. Required.
 2. **Upload resume** — PDF/DOCX, live parse progress (text → sections → fields → AI fill), then into Profile review.
 
-**App** (top nav: Dashboard · Jobs · Applications · Connectors · theme toggle · avatar)
+**App — target navigation (D14)**: left sidebar with Dashboard · Jobs · Applications · Connectors; profile via avatar and theme controls accessible through Appearance. Current v0.3 app screens use the sidebar. Earlier top-nav explorations are preserved in Archive. The Jobs history list is a separate inner panel, not the global sidebar.
 - **Dashboard** — stat cards (applied, saved, resumes created, average match, responses) · gradient "add a job" banner · pipeline by stage (Saved → Applied → Interview → Offer → Rejected) · applications over time · top missing skills · recent jobs.
 - **Jobs** — top: mini dashboard of searched jobs + **+ Add job**. Left: **job tabs** (history list, one per job, showing stage and match). Right: **one scrolling view** for the selected job: header + **stage selector** · match ring (current vs target) · resume match keywords with "Have it" · **creatives: ATS resume, cover letter, email draft** (generate / regenerate / download; email opens in the user's mail app) · job profile/JD with keyword highlights · recruiter email · activity.
 - **+ Add job** (modal) — tabs: **Paste link** · **Search (Apify MCP:** LinkedIn, Indeed, Naukri, Google Jobs, Apna, more**)** · **Enter manually**; results go straight into a new job tab.
@@ -172,7 +173,8 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | --- | --- | --- |
 | Logo | Light, Dark | v0.2 mark: gradient squircle with a **check that turns into an arrow** ("matched, then go"); wordmark "Obair" + gradient "Go". |
 | Button | Primary, Secondary, Ghost, AI · Label, Show icon, Icon | Pill. Primary = brand gradient + soft glow; AI = violet gradient (anything that uses the AI key). |
-| Top Nav | — | Logo, 4 nav items, light/dark toggle, avatar with gradient ring. |
+| Top Nav | — | Archived v0.2 app component; current app screens use the sidebar. |
+| Left Sidebar | `34:3271` | Light surface, logo, 4 primary destinations, Appearance and avatar/profile access. Used throughout current desktop screens. |
 | Nav Item | Default, Active · Label, Icon | Light pill; Active = soft brand gradient. |
 | Job Tab | Default, Active · Role, Company, Initial, Status, Time, Match | One job in the Jobs history list, with a match ring. |
 | Stat Card | Value, Label, Delta, Icon | Dashboard metric with trend pill. |
@@ -189,9 +191,14 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 - **File:** `HJJKUUIRrCk6Wpf1u6iXbo` — "ObairGo — Product Design", in the owner's Drafts (team "Antony Babu's team"). Figma folders can't be created through the MCP.
 - **Single page:** "ObairGo" = node `2:2`.
-- **On the page:** Foundations board `2:59` (0,0) · Components board `3:3` (1600,0) · Section "Website" `14:134` (0,2600) containing **Home** `14:135` (done; hero `14:163`; product-shot collage `14:200` whose **Screen slot** `14:211` gets a scaled copy of the Jobs screen once that is designed).
+- **Current review board:** `51:6910` (START HERE). The file has **57 current screen/state layouts**, excluding component masters, archives and the review board: 17 core desktop + 3 dialogs + 20 feedback states + 15 mobile + 1 compact + 1 Dark.
+- **Sections:** Website `14:134`; Onboarding `21:327`; App/Dashboard/Jobs/entry `24:531`; Library/Connectors `35:3339`; Profile/Appearance `37:3748`; Document studio `38:4360`; States `43:5012`; Mobile workspace `44:5406`; Mobile setup/preferences `46:6045`; Dark `46:6335`; compact sidebar `50:6511`; dialogs `50:6423`; new app patterns `51:6528`; Archive `51:6527`. All remain on the one ObairGo page.
+- **Core screens:** Home `14:135`; Welcome `21:328`; Connect AI `21:397`; Upload resume `22:473`; Review profile `37:4134`; Dashboard `24:532`; Jobs `25:697`; Add job link `27:1483`, search `27:1959`, manual `41:5167`; Applications `35:3340`; Connectors `36:3555`; Profile `37:3749`; Appearance `38:4229`; ATS editor `38:4361`; cover letter `42:4820`; email draft `42:4935`.
+- **Other views:** Dark dashboard `46:6336`; compact dashboard `50:6512`; Add MCP `50:6424`; match explanation `50:6463`; change stage `50:6482`. Detailed mobile/state IDs are in docs/DESIGN.md.
+- **Website preview:** Screen slot `14:211` now contains editable Jobs sidebar clone `51:6529`, scaled to 1040 px wide. Earlier clone `26:1315` was replaced.
+- **Preserved earlier explorations:** Applications `29:2457`, Connectors `31:2812`, Profile `32:3026` are in Archive. Use the v0.3 IDs above for current work.
 - **Color modes:** collection "ObairGo Color" has modes **Light** and **Dark** (mode id `20:0`). `bg/inverse*` and `text/inverse*` stay the same in both modes (they are for text on gradients and the dark theme preview). Gradient paint styles are not mode-aware, so in Dark screens swap soft gradients for `brand/soft`.
-- **Planned layout on the page:** sections **Design system** (Foundations + Components), **Website** (Home), **Onboarding**, **App** (Dashboard, Jobs, Add job modal, Applications, Connectors, Profile).
+- **Layout:** sections have been resized and arranged for review, preserving foundations and components at the top and placing responsive and feedback references below the desktop views.
 
 **Component node IDs**
 
@@ -199,7 +206,11 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | --- | --- |
 | Button set `3:38` | Primary `3:10`, Secondary `3:16`, Ghost `3:22`, AI `3:28` · props `Label#3:0`, `Show icon#3:6`, `Icon#3:12` |
 | Logo set `4:55` | Light `4:44`, Dark `4:51` |
-| Top Nav | `13:85` (nested nav items named `Nav/Dashboard`, `Nav/Jobs`, `Nav/Applications`, `Nav/Connectors`) |
+| Top Nav (legacy) | `13:85` |
+| App Sidebar | `34:3271`; nested `Nav/Dashboard`, `Nav/Jobs`, `Nav/Applications`, `Nav/Connectors` |
+| Plain Input / MCP Row / Profile Entry | `36:3531` / `36:3535` / `37:3738` |
+| Theme Choice / Feedback Panel | `38:4221` / `43:4989` |
+| Mobile Metric / Mobile Provider Card | `44:5692` / `55:6523` |
 | Nav Item set `3:113` | Default `3:104`, Active `3:109` · `Label#3:26`, `Icon#3:29` |
 | Job Tab set `13:171` | Default `13:141`, Active `13:156` · `Role#13:0`, `Company#13:3`, `Initial#13:6`, `Time#13:12`, `Match#13:15` · nested exposed instance `Stage` (Stage Pill) |
 | Stage Pill set `20:333` | Saved `20:318`, Applied `20:321`, Interview `20:324`, Offer `20:327`, Rejected `20:330` · variant prop `Stage` |
@@ -219,6 +230,20 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 ---
 
+## 8a. Current interaction and implementation notes
+
+- D14 is implemented in the design. Expanded sidebar: 224 px; compact rail: 80 px; mobile: navigation drawer. Desktop reference frames are 1664 px wide, compact is 1024 px, mobile is 390 px. Production content should be fluid rather than fixed at these reference widths.
+- The owner authorized necessary enhancements while completing the whole design: duplicate-job warnings, editable/versioned documents, explicit deletion/disconnection confirmation, match explanations, manual fallback, connection tests and retry/empty/loading states.
+- Score labels distinguish profile match from tailored document match. Samples are illustrative; the exact scoring algorithm must be specified and tested during implementation. Scores are not hiring or ATS guarantees.
+- Email handoff opens recipient/subject/body in the user's mail app. **Download attachments separately and attach them manually.** Do not promise automatic mail-client attachments.
+- Feedback, exports, saving, model selection and connection tests are **designed behaviors**, not implemented features. The frames are editable; no wired click-through prototype was created.
+- Sample dataset: 38 tracked = 12 Saved + 18 Applied + 3 Interview + 1 Offer + 4 Rejected; 26 applications sent and 8 responses (31%). Keep these examples consistent when expanding the designs.
+- Visual/structural checks covered product font families, editable text/components/vector hierarchy, clipping, button labels, sidebar widths, theme contrast and mobile provider controls. Current audited views contain no flattened full-UI image fills.
+- Nested layout overrides inside the old desktop Provider Card did not persist reliably in the Figma runtime. Use the dedicated Mobile Provider Card `55:6523` for narrow layouts.
+- Git commits remain blocked in this environment by `.git/index.lock` write permission; edited Markdown files are saved locally. Nothing was pushed.
+
+---
+
 ## 9. Progress log
 
 | Date | What happened |
@@ -230,6 +255,12 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-03 | Owner asked to **ask questions before building** and to keep **this file** as the portable backup. Build paused for questions. |
 | 2026-12-03 | **All 8 open questions answered** → decisions D6–D13 (cover letter + email draft, single-user local, Light/Dark/System theme, manual stages, Next.js, job boards incl. Apna, Apache-2.0, Home page as both website and in-app welcome). |
 | 2026-12-03 | Build resumed. **Home page finished** (nav, hero, works-with, how it works, feature bento, connectors band, open source + install, footer). **Dark mode** added to the color variables. New **Stage Pill** component (5 stages) now used inside Job Tab. **Email draft** variant added to Document Card. |
+| 2026-12-03 | **Live Figma audit:** confirmed Welcome, Connect AI, Upload resume, Dashboard, Jobs and Add job Link/Search views also exist. Previous snapshot and next-step list were stale. Read all four project docs and inspected screen structure/content; visually reviewed Dashboard and Jobs. Recorded D14 (left sidebar), refreshed README and design inventory. No Figma design changes or application code in this audit. |
+| 2026-12-03 | **More Figma screens built (still with the old top nav, so they need the D14 sidebar migration):** App / Applications `29:2457` (files grouped by job), App / Connectors `31:2812` (AI providers + "Which AI does what" routing, Apify MCP + try a search, add MCP server, MongoDB + backup), App / Profile `32:3026` (fields with source badges, Appearance: Light/Dark/System + accents). The Home hero slot now holds a scaled copy of Jobs (`26:1315`). The Email draft card's property links are fixed. **Historical leftovers (superseded by the v0.3 completion below):** both provider cards on Connectors show "Default" (turn Claude's off); Applications `29:2457` and Connectors `31:2812` sit over the Jobs frame on the canvas and must be moved below y≈3000; onboarding step 3 (Review profile) and a Dark-mode screen are not built yet. |
+
+| 2026-12-03 | **Full design continuation:** completed the v0.3 sidebar shell, all remaining desktop flows, three document editors, 3 supporting dialogs, 20 feedback states, 15 mobile layouts, a compact sidebar and a Dark dashboard. Refreshed the Home preview, preserved earlier top-nav frames in Archive, added START HERE, visually reviewed compositions and updated all four docs. Owner approval is pending; no app code or wired prototype. |
+
+| 2026-12-03 | **Implementation step 1 authorized and coded:** Next.js 16.4.6 / React 19.3.1 App Router, shared shell, Dashboard, themes, recent-job search/filter and validated browser drafts. Production build, dependency-tree check, JS/JSX parsing and five unit tests passed. A package lock was generated. Original asset/font download, localhost serving and Chrome verification remain blocked by the environment; git commit failed on index.lock permission. |
 
 ---
 
@@ -257,14 +288,22 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 ---
 
+## 10a. Current implementation
+
+The owner requested the remaining pages on 2026-12-03. Next.js App Router, JavaScript and CSS now cover Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. `/connections` redirects to Connectors. See [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
+
+- Shared browser-local workspace: manual jobs, stage changes, skill confirmation, profile, preferences, connector definitions, document editing and versions. Previous manual drafts migrate into this workspace.
+- Real local TXT/JSON downloads, browser print/PDF and explicit mail-app handoff; no automatic mail or attachments. Sample data and analysis remain labelled.
+- AI, Apify, resume parsing, MongoDB, key encryption and DOCX conversion are pending. No API key is stored or transmitted. Resume selection stores filename/size only.
+- Production build and 11 Node tests pass. Original 66 Dashboard SVGs and three fonts are present. 255 added original Figma SVGs could not download due to DNS restrictions. Localhost binding and Chrome launch are restricted; visual/interaction verification is pending.
+- Runtime assets use local paths; temporary Figma URLs are download inputs only. Preserve original SVG geometry.
+
 ## 11. Next steps
 
-1. Resume the Figma build with D6–D13: finish the Home page (works-with strip, how it works, features, connectors band, open-source CTA, install steps, footer).
-2. Add a **Dark** mode to the "ObairGo Color" variables; add an **Email draft** variant to Document Card; add stage colors for Saved/Applied/Interview/Offer/Rejected.
-3. Onboarding: Welcome, Connect AI, Upload resume.
-4. App screens: Dashboard, Jobs (selected job), Add job modal, Applications, Connectors, Profile + Appearance; show one screen in Dark to prove the theme.
-5. Arrange the page into sections; screenshot-review every screen; rewrite [docs/DESIGN.md](docs/DESIGN.md) for v0.2.
-6. Design review with the owner → then development (Next.js + local MongoDB). Add the official Apache-2.0 LICENSE text before the repo goes public.
+1. Retrieve the additional original SVGs with `npm run assets:download`, check assets, start the server and run `npm run test:browser`. Compare desktop/mobile/Dark renders against Figma and fix any visual differences.
+2. Connect the local backend: MongoDB, encrypted API key storage, OpenAI/Anthropic and resume parsing. Replace preview-only provider actions and sample analysis with actual results.
+3. Implement job extraction/Apify search, document generation and DOCX export. Research actor availability and default region before implementing search.
+4. Add the official Apache-2.0 LICENSE before publication. Do not push or publish without explicit instruction.
 
 ---
 
@@ -272,12 +311,19 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 ```
 ObairGo/
-├── PROJECT_CONTEXT.md   ← this file (single source of truth / handoff)
-├── README.md            vision, roadmap, stack
-├── docs/
-│   ├── REQUIREMENTS.md  product requirements
-│   └── DESIGN.md        design v0.1 (superseded by v0.2; to be rewritten)
-└── .gitignore
+├── src/app/               App Router pages, root layout and CSS
+├── src/components/        shared shell, UI controls and Dashboard components
+├── src/lib/               sample data and validated local draft helpers
+├── public/                original Figma assets/fonts after download
+├── scripts/               asset download/check and browser verification
+├── tests/                 draft validation and storage tests
+├── package.json
+├── package-lock.json
+├── next.config.mjs
+├── jsconfig.json
+├── PROJECT_CONTEXT.md
+├── README.md
+└── docs/                  requirements, design inventory and implementation status
 ```
 
-Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Nothing has been pushed; `gh` is not installed.
+Earlier commits include a Claude co-author trailer; that history does not prescribe authorship for future changes. No remote is configured and nothing has been pushed. Do not push or publish without the owner’s explicit instruction.

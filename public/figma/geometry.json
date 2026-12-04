@@ -1,0 +1,332 @@
+{
+  "imgDot3.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "imgDot2.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "imgDot.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "imgDot1.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "imgDot4.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "imgIconSun.svg": {
+    "width": "24",
+    "height": "24",
+    "viewBox": "0 0 24 24"
+  },
+  "imgMark.svg": {
+    "width": "36",
+    "height": "36",
+    "viewBox": "0 0 36 36"
+  },
+  "imgIcon.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "imgIcon2.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "imgIcon3.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "imgIcon1.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "imgIcon4.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "imgIcon5.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "imgIconSparkles.svg": {
+    "width": "22",
+    "height": "22",
+    "viewBox": "0 0 22 22"
+  },
+  "imgIconSparkles1.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "imgIconLink.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "imgIconSend.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "imgIconTrendingUp.svg": {
+    "width": "14",
+    "height": "14",
+    "viewBox": "0 0 14 14"
+  },
+  "imgIconMail.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "imgIconCalendar.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "imgIconLayers.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "imgIconTarget.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "imgIconTrendingUp1.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "imgIconChevronRight.svg": {
+    "width": "14",
+    "height": "14",
+    "viewBox": "0 0 14 14"
+  },
+  "imgEllipse.svg": {
+    "width": "8",
+    "height": "8",
+    "viewBox": "0 0 8 8"
+  },
+  "imgEllipse1.svg": {
+    "width": "8",
+    "height": "8",
+    "viewBox": "0 0 8 8"
+  },
+  "imgIconFile.svg": {
+    "width": "14",
+    "height": "14",
+    "viewBox": "0 0 14 14"
+  },
+  "imgEllipse2.svg": {
+    "width": "8",
+    "height": "8",
+    "viewBox": "0 0 8 8"
+  },
+  "imgIconSparkles2.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "dark-imgMark.svg": {
+    "width": "36",
+    "height": "36",
+    "viewBox": "0 0 36 36"
+  },
+  "dark-imgIcon.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgIcon2.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgIcon3.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgIcon1.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgIconSun.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgIcon4.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "dark-imgIconSparkles.svg": {
+    "width": "22",
+    "height": "22",
+    "viewBox": "0 0 22 22"
+  },
+  "dark-imgIcon5.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "dark-imgIconLink.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "dark-imgIconSparkles1.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "dark-imgIconSend.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgIconTrendingUp.svg": {
+    "width": "14",
+    "height": "14",
+    "viewBox": "0 0 14 14"
+  },
+  "dark-imgIconMail.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgIconCalendar.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgIconLayers.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgDot.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "dark-imgIconTarget.svg": {
+    "width": "18",
+    "height": "18",
+    "viewBox": "0 0 18 18"
+  },
+  "dark-imgIconChevronRight.svg": {
+    "width": "14",
+    "height": "14",
+    "viewBox": "0 0 14 14"
+  },
+  "dark-imgDot2.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "dark-imgDot1.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "dark-imgDot3.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "dark-imgDot4.svg": {
+    "width": "6",
+    "height": "6",
+    "viewBox": "0 0 6 6"
+  },
+  "dark-imgEllipse.svg": {
+    "width": "8",
+    "height": "8",
+    "viewBox": "0 0 8 8"
+  },
+  "dark-imgIconTrendingUp1.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "dark-imgIconFile.svg": {
+    "width": "14",
+    "height": "14",
+    "viewBox": "0 0 14 14"
+  },
+  "dark-imgEllipse1.svg": {
+    "width": "8",
+    "height": "8",
+    "viewBox": "0 0 8 8"
+  },
+  "dark-imgEllipse2.svg": {
+    "width": "8",
+    "height": "8",
+    "viewBox": "0 0 8 8"
+  },
+  "dark-imgIconSparkles2.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "mobile-imgMark.svg": {
+    "width": "36",
+    "height": "36",
+    "viewBox": "0 0 36 36"
+  },
+  "mobile-imgIconSparkles.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "mobile-imgIcon1.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "mobile-imgIcon.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "manual-imgIcon.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "mobile-imgIcon2.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "manual-imgIcon1.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  },
+  "manual-imgIconSparkles.svg": {
+    "width": "16",
+    "height": "16",
+    "viewBox": "0 0 16 16"
+  }
+}

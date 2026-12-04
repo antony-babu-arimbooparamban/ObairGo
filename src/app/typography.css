@@ -1,0 +1,51 @@
+/* Owner-provided Inter typography specification. */
+:root {
+  --type-page-title:700 64px/1.1 var(--font-body);
+  --type-section-title:700 32px/1.2 var(--font-body);
+  --type-card-title:700 24px/1.3 var(--font-body);
+  --type-body:400 16px/1.5 var(--font-body);
+  --type-label:600 14px/1.4 var(--font-body);
+  --type-button:600 16px/1.2 var(--font-body);
+  --type-stat-value:700 28px/1.1 var(--font-body);
+  --type-small:400 14px/1.4 var(--font-body);
+}
+body { font:var(--type-body); }
+h1, .page-heading h1, .jobs-header h1, .hero-copy h1, .welcome-content h1,
+.setup-connect-layout h1, .setup-upload-layout h1 { font:var(--type-page-title); letter-spacing:normal; }
+h2, .home-section-heading h2, .home-connectors h2, .open-source-panel h2 { font:var(--type-section-title); letter-spacing:normal; }
+h3, .panel-heading h2, .quick-add-copy h2, .job-detail-heading h2,
+.feature-card h3, .feature-small h3, .how-steps h3,
+.document-paper h2 { font:var(--type-card-title); letter-spacing:normal; }
+.hero-copy > p, .welcome-content > p:not(.caption), .home-section-heading p,
+.setup-connect-layout > section > p, .setup-upload-layout > section > p,
+.nav-item, .appearance-button, input, select, textarea,
+.history-copy strong, .document-name, .profile-copy strong,
+.history-search input, .library-search input,
+.site-header nav, .site-header .text-button { font:var(--type-body); }
+.button, .filter-chips button, .entry-tabs > * { font:var(--type-button); }
+.caption, .panel-heading p, small, .notice p, .jobs-header p,
+.jobs-summary small, .history-copy small, .profile-copy small, .activity-list small,
+.document-job, .updated-cell, .metric-delta, .panel-link,
+.job-title-button small, .setup-header nav > a, .setup-header > a:last-child,
+.source-badge, .keyword-chip, .ai-label, .connection-status,
+.site-footer > div, .site-footer > div > p, .site-footer > div > a,
+.footer-note, .home-preview-note, .welcome-content > .caption { font:var(--type-small); }
+label, .stack-form label, .editor-controls label, .provider-card > label,
+.database-controls label, .profile-field, .email-layout .editor-primary label,
+.form-grid label, .metric-label, .stage-badge, .overline, .hero-eyebrow { font:var(--type-label); }
+/* Form values retain the body style independently of their labels. */
+input, select, textarea, .document-text-editor, .key-input input { font:var(--type-body); }
+.brand-name { font-family:var(--font-body); }
+.metric-card > strong, .jobs-summary strong, .match-ring strong,
+.match-illustration strong, .match-illustration.large strong, .floating-match strong,
+.mobile-product-preview > strong { font:var(--type-stat-value); }
+.small-score, .match-value, .recruiter-email { font-family:var(--font-body); }
+.document-paper h3 { font:var(--type-label); }
+/* Keep the editable product illustration within its miniature layout. */
+.preview-canvas h2 { font:700 24px/1.3 var(--font-body); }
+.preview-canvas h3 { font:700 16px/1.3 var(--font-body); }
+.page-heading, .jobs-header, .panel-heading, .heading-actions, .job-heading-actions { flex-wrap:wrap; }
+@media (max-width:767px) {
+  h1, .page-heading h1, .jobs-header h1, .hero-copy h1, .welcome-content h1,
+  .setup-connect-layout h1, .setup-upload-layout h1 { font-size:40px; }
+}

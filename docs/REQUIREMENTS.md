@@ -1,6 +1,6 @@
 # ObairGo — Product Requirements
 
-> Status: **Design phase.** Screens are being designed in Figma first. Development starts only after the design is reviewed.
+> Status: **Incremental implementation authorized.** The owner requested Next.js code from the Figma draft, one module at a time. The frontend page set is implemented. Build and unit tests pass; backend integration and browser/visual verification remain pending. See [IMPLEMENTATION.md](IMPLEMENTATION.md).
 
 ObairGo is an open-source, AI-driven job portal. The user brings their own AI key (OpenAI ChatGPT or Anthropic Claude), and ObairGo uses it to understand their resume, match it against real job posts, and build a tailored application for each job.
 
@@ -72,10 +72,26 @@ ObairGo is an open-source, AI-driven job portal. The user brings their own AI ke
 ## General
 
 - **Single-user, local app.** Runs on the user's own machine. No sign-up or login.
+- **App navigation:** light left sidebar with Dashboard, Jobs, Applications and Connectors. Profile opens from an avatar. Jobs keeps its own per-job history panel inside the workspace. The public website uses separate top navigation.
 - **Themes:** Light (default, pure white), Dark, System, plus accent colors.
 - **Home page:** a public website (what ObairGo is, how to install) and a short welcome screen inside the app.
 
 ---
+
+## Design refinements (2026-12-03)
+
+The owner requested a complete Figma design and useful enhancements before development. The current draft includes:
+
+- Expanded left sidebar, compact rail and mobile navigation drawer.
+- Duplicate job URL warnings and a manual-entry fallback when a post cannot be fetched.
+- Separate profile-match and tailored-document scores, with an explanation and no guarantee of hiring outcomes.
+- Editable document drafts, saved versions, export selection and version-history references.
+- Explicit confirmation before removing jobs/files or disconnecting providers.
+- Recoverable empty, loading, offline, key, database, search, upload and generation states; preserve prior saved versions on failure.
+- Separate attachment download and manual attachment in the user's mail client; no automatic sending.
+- Visible source labels and review before saving AI suggestions.
+
+These are design requirements and proposed behaviors, not implemented functionality. Owner design review is still pending. Exact scoring rules and integration details will be validated during implementation.
 
 ## Technical direction (confirmed 2026-12-03)
 
