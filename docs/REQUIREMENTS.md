@@ -18,19 +18,21 @@ ObairGo is an open-source, AI-driven job portal. The user brings their own AI ke
 ## Phase 1 — AI profile from a resume
 
 ### 1.1 Connect an AI provider (required)
-- In the profile/settings, the user connects **ChatGPT (OpenAI)** or **Claude (Anthropic)**, or both.
+- In the profile/settings, the user connects **ChatGPT (OpenAI)** or **Claude (Anthropic)**, or both. Only these two for now; the code keeps providers pluggable so more can be added later.
 - Each provider shows a link to where the user can create a key, a field for the API key/token, and a **Test connection** button.
-- The user picks a default provider and model.
+- Keys are stored **encrypted in the local MongoDB**; the encryption key lives in `.env`.
+- ObairGo sets a **default model per task**: a cheaper model for parsing and extraction, a stronger one for writing resumes and letters. The user can override each.
+- **Cost:** show an estimated cost before each generation and warn when usage nears the user's monthly limit. Never block on its own.
 - Nothing AI-powered runs until at least one provider is connected, so this step is part of onboarding.
 
 ### 1.2 Upload and parse a resume
-- The user uploads a resume (PDF or DOCX).
-- ObairGo extracts the text and parses it into structured profile fields: contact details, headline, summary, skills, work experience, education, projects, certifications, languages, links.
+- The user uploads **one master resume** (PDF or DOCX).
+- ObairGo extracts the text. Scanned, image-only PDFs are not read: the app asks for a DOCX or a text PDF instead (no OCR).
 - The resume file and the parsed data are saved in the local MongoDB.
 
-### 1.3 AI fill for missing fields
-- Fields the parser could not fill are sent to the connected AI with a purpose-built prompt that asks only for those fields, in a strict JSON shape.
-- Each field in the profile form shows where its value came from: **from resume**, **AI-filled**, or **empty / needs you**.
+### 1.3 AI parsing
+- The **whole resume text** goes to the connected AI with a purpose-built prompt that returns the structured profile in a strict JSON shape: contact details, headline, summary, skills, work experience, education, projects, certifications, languages, links. (Decided 2026-12-04; replaces "local parser first, AI fills the gaps".)
+- Each field in the profile form shows where its value came from: **from resume**, **AI-inferred**, or **empty / needs you**.
 - The user reviews, edits and saves the profile.
 
 ---
@@ -39,7 +41,8 @@ ObairGo is an open-source, AI-driven job portal. The user brings their own AI ke
 
 ### 2.1 Add a job by link
 - The user pastes a job-post link.
-- ObairGo fetches the post and extracts: title, company, location, description, requirements, and a recruiter **email** if the post contains one.
+- Fetch order: **directly** → if the site blocks it, **through Apify** → if that fails, ask the user to **paste the job description**.
+- ObairGo extracts: title, company, location, description, requirements, and a recruiter **email** if the post contains one.
 
 ### 2.2 ATS keyword analysis
 - AI extracts ATS keywords from the job post and ranks them by importance.
@@ -47,10 +50,11 @@ ObairGo is an open-source, AI-driven job portal. The user brings their own AI ke
   - an overall **match %** between the candidate and the job,
   - matched keywords,
   - **missing keywords, ranked** by importance,
-  - a **target match %** to aim for.
+  - a **target match %** to aim for: **85% by default**, editable per job.
+- **Match % is a formula, not an AI guess.** Each keyword gets an importance (High / Medium / Low, weighted e.g. 3 / 2 / 1). Match % = weight of matched keywords ÷ total weight. The result is repeatable and the UI explains it.
 
 ### 2.3 Generate the application
-- **Generate ATS resume**: builds a new ATS-friendly resume for this job that works in the relevant missing keywords (only where the user's real experience supports them).
+- **Generate ATS resume**: builds a new ATS-friendly resume for this job that works in the relevant missing keywords (only where the user's real experience supports them). One simple single-column ATS template, exported as **DOCX and PDF**.
 - **Generate cover letter** and a short **email draft** to the recruiter (the original note's "JD coding"; confirmed 2026-12-03).
 - Shows the recruiter email when one was found. The email draft opens in the user's own mail app; ObairGo never sends email itself.
 
@@ -63,8 +67,10 @@ ObairGo is an open-source, AI-driven job portal. The user brings their own AI ke
 - The user can browse their application folders one by one.
 
 ### 2.5 Job search via Apify
-- The user searches jobs (keywords, location) through Apify job-board scrapers, connected over **Apify MCP**.
-- Boards: **LinkedIn, Indeed, Naukri, Google Jobs, Apna**, plus other strong but less-known job sites (the list depends on which Apify actors exist and work).
+- The user searches jobs (keywords, location) through Apify job-board scrapers, called with the user's **Apify API token** from the Next.js server. An Apify MCP option can come later.
+- Location defaults to **the candidate's own city** from their profile (in India), editable per search.
+- **25 results** per search.
+- Boards: **LinkedIn, Indeed, Naukri, Google Jobs, Apna**, plus other strong but less-known job sites. Claude researches which Apify actors exist and work; the owner picks from that list.
 - Any result can be sent straight into the 2.1 → 2.4 flow.
 
 ---
@@ -98,12 +104,17 @@ These are design requirements and proposed behaviors, not implemented functional
 | Area | Direction |
 | --- | --- |
 | App | JavaScript, **Next.js** (one full-stack app) |
-| Database | MongoDB, running locally |
+| Database | MongoDB, installed and running locally (no Docker or cloud setup in the docs) |
 | AI | User-supplied OpenAI and Anthropic API keys |
-| Job search | Apify, via MCP |
+| Job search | Apify, via its API token (MCP later) |
 | License | Apache-2.0 |
 | Design | Figma, designed before any code |
 
+## UI decisions (2026-12-04)
+- App page titles are **28 px**; the public Home hero keeps its display size.
+- **Inter** is the only font, in code and in Figma.
+- A new workspace starts **empty** (no sample data) and opens onboarding.
+- The GitHub repo goes public only when the whole project is complete.
+
 ## Open questions
-- Which extra lesser-known job sites to include besides Apna?
-- Default country/region for job search?
+- Which extra job sites to add, once Claude brings the list of working Apify actors.

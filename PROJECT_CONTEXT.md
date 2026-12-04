@@ -4,7 +4,7 @@
 >
 > **Rule:** update this file after every meaningful change (a decision, an answer from the owner, a design or code milestone) and commit it with that change.
 
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-04
 
 ---
 
@@ -12,10 +12,10 @@
 
 | | |
 | --- | --- |
-| **Stage** | Incremental Next.js implementation, explicitly requested by the owner after the Figma draft. |
-| **Working on** | Step 1 source prepared: Next.js JavaScript setup, shared navigation shell, responsive Dashboard, themes, search/filter and manual browser drafts. Production build and five unit tests passed with cached dependencies; original asset/font downloads and browser verification remain blocked by environment restrictions. See docs/IMPLEMENTATION.md. |
-| **Next** | Install dependencies and download assets with network access → production build and desktop/mobile/Dark visual verification → full Jobs workspace, then the remaining modules and MongoDB/AI integrations. |
-| **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, not pushed anywhere yet) |
+| **Stage** | Frontend done, backend not started. Design ~95%, frontend UI ~85%, backend/AI/database 0%; whole product roughly 35–40%. |
+| **Working on** | Round 2 of owner questions answered (D15–D34, 2026-12-04). Waiting for the owner to name the next priority. |
+| **Next** | Owner picks the priority. Candidates: UI fixes from D15–D17 and the broken match ring/missing icons → backend (MongoDB, API routes, encrypted keys, OpenAI/Anthropic) → resume parsing → job match and generation → Apify. |
+| **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, all code committed as of `3a51da0`, not pushed anywhere; public only when the whole project is complete, D34) |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
 
 ---
@@ -30,8 +30,8 @@ ObairGo (*obair* = "work") is an **open-source, AI-driven job portal**. The user
 
 ### Phase 1 — AI profile
 1. **Connect AI (mandatory, the main feature).** Fields to connect ChatGPT/OpenAI and Claude/Anthropic with an API key or token, with links to where each key is created. Nothing AI-powered runs until one is connected.
-2. **Upload resume → parse → fill the profile fields** (contact, headline, summary, skills, experience, education, projects, certifications, languages, links).
-3. **AI fills the fields the parser missed**, using purpose-built prompts. Each field shows where its value came from: *from resume*, *AI-filled*, or *needs you*.
+2. **Upload resume (PDF or DOCX) → parse → fill the profile fields** (contact, headline, summary, skills, experience, education, projects, certifications, languages, links). One master resume per user (D24); scanned PDFs are not read (D23).
+3. **The AI parses the whole resume** with a purpose-built prompt and strict JSON output (D22, replaces "parser first, AI fills the gaps"). Each field shows where its value came from: *from resume*, *AI-inferred*, or *needs you*.
 
 ### Phase 2 — Job match and apply
 1. Paste a **job link** → fetch the post → extract title, company, location, description, requirements, and the **recruiter email** if present.
@@ -39,7 +39,8 @@ ObairGo (*obair* = "work") is an **open-source, AI-driven job portal**. The user
 3. Buttons: **Generate ATS resume** for this job and generate the **"JD coding"** documents, which the owner confirmed are a **cover letter plus a short email draft** to the recruiter.
 4. Show the recruiter email when one is found.
 5. Keep everything per job together, browsable one by one.
-6. **Job search through Apify MCP** on LinkedIn, Indeed, Naukri, Google Jobs, Apna, and other strong but less-known job sites (see D11).
+6. **Job search through Apify** (API token first, MCP later, D29) on LinkedIn, Indeed, Naukri, Google Jobs, Apna, and other strong but less-known job sites (see D11, D30). Location defaults to the candidate's city (D31); 25 results per search (D32).
+7. **Match % is a weighted keyword formula** (D26); target defaults to 85% (D27). Generated resumes use one single-column ATS template, exported as DOCX and PDF (D28).
 
 ### Non-functional
 - **Simple stack:** plain JavaScript. **No Supabase, no Postgres.** **Local MongoDB**, with documents shaped for fast reads.
@@ -98,6 +99,31 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | D13 | **Home page = both** a public website (for example on GitHub Pages: what ObairGo is, how to install) **and** a short welcome screen inside the local app that leads into onboarding | Owner's answer. |
 | D14 | **App navigation moves to a light left sidebar.** Retain Dashboard, Jobs, Applications and Connectors; profile via avatar. Study existing work and continue design-first in Figma | Owner's latest instruction, 2026-12-03. Supersedes the earlier app top navigation; website navigation stays separate. |
 
+**Round 2 answers (owner, 2026-12-04).** Asked after the frontend review; Q-numbers refer to §10.
+
+| # | Decision | Notes |
+| --- | --- | --- |
+| D15 | **App page titles are 28 px**, as in Figma (Heading/H1), not the 64 px "Page title" role. | Q11 → C. Applies inside the app (Dashboard, Jobs, Applications, Connectors, Profile, Appearance, editors, onboarding). The public Home hero keeps its large display size; confirm with the owner if in doubt. |
+| D16 | **Inter everywhere.** Keep Inter in code and switch the Figma text styles to Inter too. | Q12 → A. Bricolage Grotesque and Geist are retired. |
+| D17 | **First run starts empty.** No sample data (Anjali Menon, Northwind…); a new workspace goes straight to onboarding. | Q13 → A. |
+| D18 | **AI providers: OpenAI and Anthropic only**, built so more providers can be added later. | Q14 → A. |
+| D19 | **Per-task default models**: a cheaper model for parsing and extraction, a stronger one for writing resumes and letters. The user can override them. | Q15 → A. |
+| D20 | **API keys are stored encrypted in local MongoDB.** The encryption key lives in `.env`. | Q16 → A. |
+| D21 | **Cost: warn, don't block.** Warn near the monthly limit and show an estimated cost before each generation. | Q17 → A. |
+| D22 | **AI parses the whole resume.** The full resume text goes to the AI, which returns the structured profile. This replaces "local parser first, AI fills the gaps". Source badges still show which values came from the resume and which the AI inferred. | Q18 → A. Changes Phase 1.2–1.3 in REQUIREMENTS. |
+| D23 | **Resume files: PDF and DOCX.** Scanned (image-only) PDFs are not read; the app asks for a DOCX or a text PDF instead. No OCR. | Q19 → A. |
+| D24 | **One master resume** per user. | Q20 → A. |
+| D25 | **Job link fallback chain:** fetch directly → if blocked, fetch through Apify → if that fails, ask the user to paste the job description. | Q21 → A. |
+| D26 | **Match % is a formula, not an AI guess.** The AI extracts keywords with importance High / Medium / Low (weights to be fixed in code, e.g. 3/2/1). Match % = weight of matched keywords ÷ total weight. Repeatable, and the UI can explain it. | Q22 → A. |
+| D27 | **Target match % defaults to 85%**, editable per job. | Q23 → A. |
+| D28 | **Generated resume: one simple single-column ATS template**, exported as DOCX and PDF. | Q24 → A. |
+| D29 | **Apify through its API token directly** from the Next.js server. An MCP option can be added to Connectors later. | Q25 → A. Replaces "via Apify MCP" for the first version. |
+| D30 | **Extra job sites:** Claude researches which Apify actors exist and work, then the owner picks from that list. | Q26 → A. Closes Q9 once the owner picks. |
+| D31 | **Search location = the candidate's own city** (from the profile's location), in India by default, editable per search. | Q27, owner's own answer. Closes Q10. |
+| D32 | **25 results per Apify search.** | Q28. |
+| D33 | **MongoDB: local install only.** README gives local install steps; no Docker or Atlas instructions. | Q29 → B. |
+| D34 | **Make the GitHub repo public only when the whole project is complete.** | Q30 → C. Still no push without the owner's explicit OK. |
+
 ---
 
 ## 6. Information architecture (v0.2, in progress)
@@ -122,7 +148,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 ## 7. Design system (Figma)
 
-**Type:** Bricolage Grotesque (display, headings) · Geist (UI, body) · Geist Mono (keywords, data, paths).
+**Type (D16, 2026-12-04): Inter everywhere**, in code and, still to do, in Figma. App page titles are 28 px (D15). Code follows the owner's Inter scale in `src/app/typography.css` (see docs/IMPLEMENTATION.md), except that app page titles drop from 64 px to 28 px. The table below is the original Figma spec (Bricolage Grotesque / Geist / Geist Mono); update the Figma text styles to Inter and to the code scale.
 
 | Text style | Spec |
 | --- | --- |
@@ -240,7 +266,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 - Sample dataset: 38 tracked = 12 Saved + 18 Applied + 3 Interview + 1 Offer + 4 Rejected; 26 applications sent and 8 responses (31%). Keep these examples consistent when expanding the designs.
 - Visual/structural checks covered product font families, editable text/components/vector hierarchy, clipping, button labels, sidebar widths, theme contrast and mobile provider controls. Current audited views contain no flattened full-UI image fills.
 - Nested layout overrides inside the old desktop Provider Card did not persist reliably in the Figma runtime. Use the dedicated Mobile Provider Card `55:6523` for narrow layouts.
-- Git commits remain blocked in this environment by `.git/index.lock` write permission; edited Markdown files are saved locally. Nothing was pushed.
+- The earlier `.git/index.lock` problem is gone (2026-12-04); commits work again. Nothing was pushed.
 
 ---
 
@@ -261,6 +287,8 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-03 | **Full design continuation:** completed the v0.3 sidebar shell, all remaining desktop flows, three document editors, 3 supporting dialogs, 20 feedback states, 15 mobile layouts, a compact sidebar and a Dark dashboard. Refreshed the Home preview, preserved earlier top-nav frames in Archive, added START HERE, visually reviewed compositions and updated all four docs. Owner approval is pending; no app code or wired prototype. |
 
 | 2026-12-03 | **Implementation step 1 authorized and coded:** Next.js 16.4.6 / React 19.3.1 App Router, shared shell, Dashboard, themes, recent-job search/filter and validated browser drafts. Production build, dependency-tree check, JS/JSX parsing and five unit tests passed. A package lock was generated. Original asset/font download, localhost serving and Chrome verification remain blocked by the environment; git commit failed on index.lock permission. |
+| 2026-12-04 | **Frontend review.** Build passes, 11/11 unit tests pass, all main pages checked in the browser at 1440 px and 375 px (no horizontal overflow on mobile; Dark mode not re-checked). Found: the Jobs "Resume match" ring shows a broken image (its three SVGs return 404); 255 Figma SVGs still missing, 33 console 404s; app page titles are 64 px; Figma fonts (Bricolage/Geist) differ from code (Inter). The git lock is gone: all earlier code committed as `3a51da0`. |
+| 2026-12-04 | **Round 2: owner answered 20 questions** → decisions D15–D34 (28 px app titles, Inter everywhere, empty first run, OpenAI + Anthropic, per-task models, encrypted keys in MongoDB, cost warnings, AI parses the whole resume, PDF/DOCX without OCR, one master resume, link fallback chain, weighted match formula, 85% target, one ATS template as DOCX + PDF, Apify by API token, researched site list, candidate's city, 25 results, local MongoDB only, public only when complete). Owner will name the next priority. |
 
 ---
 
@@ -279,12 +307,39 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | Q7 | License? | **Apache-2.0** (D12) |
 | Q8 | Where does the Home page live? | **Both:** public website + in-app welcome (D13) |
 
-### Still open (smaller; ask when the related work starts)
+### Answered (2026-12-04, round 2)
+
+Asked to the owner as questions 1–20; recorded here as Q11–Q30. Details in §5.
+
+| # | Question | Answer |
+| --- | --- | --- |
+| Q11 | App heading size (titles were 64 px)? | C: 28 px as in Figma (D15) |
+| Q12 | Font: Inter or Bricolage + Geist? | A: Inter, update Figma too (D16) |
+| Q13 | First run: sample data or empty? | A: empty, straight to onboarding (D17) |
+| Q14 | Which AI providers? | A: OpenAI + Anthropic, extensible (D18) |
+| Q15 | Who picks the model? | A: per-task defaults, user can override (D19) |
+| Q16 | Where to keep API keys? | A: encrypted in local MongoDB, key in `.env` (D20) |
+| Q17 | AI cost control? | A: warn near limit + show estimate (D21) |
+| Q18 | Resume parsing method? | A: AI parses the whole resume (D22) |
+| Q19 | Resume file types? | A: PDF + DOCX, no OCR (D23) |
+| Q20 | How many base resumes? | A: one master resume (D24) |
+| Q21 | Job link fetch fails? | A: direct → Apify → paste (D25) |
+| Q22 | Match % method? | A: weighted keyword formula (D26) |
+| Q23 | Target match %? | A: 85% default, editable (D27) |
+| Q24 | Generated resume format? | A: one single-column ATS template, DOCX + PDF (D28) |
+| Q25 | Apify connection? | A: API token directly, MCP later (D29) |
+| Q26 | Extra job sites besides Apna? (was Q9) | A: Claude researches Apify actors, owner picks (D30) |
+| Q27 | Default location? (was Q10) | Owner: based on the candidate's city (D31) |
+| Q28 | Results per search? | 25 (D32) |
+| Q29 | MongoDB setup? | B: local install only (D33) |
+| Q30 | When to make the repo public? | C: when everything is complete (D34) |
+
+### Still open
 
 | # | Question |
 | --- | --- |
-| Q9 | Which extra lesser-known job sites to include besides Apna (research which Apify actors exist, then confirm with the owner)? |
-| Q10 | Default country/region for job search (India?) |
+| Q31 | **Next priority** to start (owner will say). |
+| Q32 | Which extra job sites to add, from the Apify actor list Claude will research (D30). |
 
 ---
 
@@ -300,10 +355,14 @@ The owner requested the remaining pages on 2026-12-03. Next.js App Router, JavaS
 
 ## 11. Next steps
 
-1. Retrieve the additional original SVGs with `npm run assets:download`, check assets, start the server and run `npm run test:browser`. Compare desktop/mobile/Dark renders against Figma and fix any visual differences.
-2. Connect the local backend: MongoDB, encrypted API key storage, OpenAI/Anthropic and resume parsing. Replace preview-only provider actions and sample analysis with actual results.
-3. Implement job extraction/Apify search, document generation and DOCX export. Research actor availability and default region before implementing search.
-4. Add the official Apache-2.0 LICENSE before publication. Do not push or publish without explicit instruction.
+The owner will choose the order (Q31). The work, as of 2026-12-04:
+
+1. **UI fixes:** app page titles to 28 px (D15); remove the sample data and start empty (D17); fix the broken Jobs match ring and missing icons (refresh the Figma asset URLs, run `npm run assets:download`, or draw the ring in CSS/SVG); switch the Figma text styles to Inter (D16). Then `npm run test:browser` and a Dark-mode check.
+2. **Backend:** local MongoDB, Next.js API routes, encrypted key storage (D20), OpenAI/Anthropic connection test, per-task models (D19), cost estimate and warnings (D21). Move the browser-only workspace into MongoDB.
+3. **Resume:** PDF/DOCX text extraction, AI parsing of the whole resume (D22), profile review with source badges.
+4. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation, DOCX + PDF export (D28).
+5. **Apify:** research which job-board actors work (D30), let the owner pick, then search by API token (D29) in the candidate's city (D31), 25 results (D32).
+6. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33). Do not push or publish without explicit instruction.
 
 ---
 
