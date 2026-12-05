@@ -28,7 +28,9 @@ export function friendlyError(sdk, providerId, err) {
   if (err instanceof ProviderError) return err;
   if (err instanceof sdk.APIConnectionError) return new ProviderError(`Could not reach ${name}. Check your internet connection and try again.`, 'connection');
   if (err instanceof sdk.AuthenticationError) return new ProviderError(`${name} rejected this API key. Check that you copied the whole key.`, 'auth');
-  const noCredit = (sdk.PaymentRequiredError && err instanceof sdk.PaymentRequiredError) || err?.code === 'insufficient_quota';
+  // Anthropic answers an empty credit balance with a 400 ("Your credit balance is too low ..."), not a 402.
+  const noCredit = (sdk.PaymentRequiredError && err instanceof sdk.PaymentRequiredError) || err?.code === 'insufficient_quota'
+    || (err instanceof sdk.BadRequestError && /credit balance is too low/i.test(providerReason(err)));
   if (noCredit) return new ProviderError(`Your ${name} account has no API credit. Add credit in the ${name} billing page. API usage is billed separately from ChatGPT Plus, Claude Pro and other chat plans.`, 'billing');
   if (err instanceof sdk.BadRequestError) {
     // The provider's own reason (for example an unsupported setting) is what the person needs to fix it.

@@ -104,6 +104,9 @@ test('a rejected request (400) shows the provider\'s reason and is logged', asyn
   const plain = friendlyError(Anthropic, 'anthropic', Anthropic.APIError.generate(400, undefined, 'bad', new Headers()));
   assert.equal(plain.message, 'Anthropic could not process this request with the chosen model (400).');
   assert.equal(logged.mock.callCount(), 3);
+  const broke = friendlyError(Anthropic, 'anthropic', Anthropic.APIError.generate(400, { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.' } }, 'bad', new Headers()));
+  assert.equal(broke.code, 'billing', 'no credit is not retried as a bad request');
+  assert.match(broke.message, /no API credit/);
 });
 
 test('every request with a schema ends with one try without it', async () => {

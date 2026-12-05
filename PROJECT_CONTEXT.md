@@ -331,6 +331,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-05 | **Owner decisions D52–D53.** Chat plans (ChatGPT Plus/Pro, Claude Free/Pro) don't include API access, so an MCP connector for keyless users will be built last (D52). Next: support every OpenAI and Anthropic model and pick the cheapest suitable one automatically (D53); round 5 questions before building. |
 | 2026-12-05 | **OpenAI key fix.** The owner's OpenAI key failed the test with 403: it was a Restricted key without permission to list models. The error now says what to set (Permissions All, or Restricted with Models: Read and Responses: Write). 42 unit tests pass. |
 | 2026-12-05 | **First real resume reading failed.** The owner's PDF is valid, but the dev server ran on Node 20, where pdf.js cannot read text, and Anthropic refused the PDF + schema request with a 400 that showed no reason. Now: a 400 shows the provider's reason and is logged with the request id; PDF text errors are logged; the server warns at start on Node below 22; every schema request ends with one try without the schema. 44 unit tests pass. The Node check first caused an Edge-runtime warning on every request, so Node-only startup code moved to `src/instrumentation-node.js` (Next.js pattern). Waiting for the owner to restart on Node 22 and retry. |
+| 2026-12-05 | **Reason found: no API credit.** With the reason visible, Anthropic's 400 said the credit balance is too low. Anthropic sends this as a 400, not a 402, so it was treated as a bad request and retried with other ways. It is now a billing error: no retries, and the message says to add credit in the Anthropic billing page (API billing is separate from Claude Pro). Owner to add credit and retry. |
 
 ---
 
@@ -423,7 +424,7 @@ Next.js App Router, JavaScript and CSS cover Home, Dashboard, Jobs, Applications
 - **API safety:** every route accepts only localhost `Host` headers, rejects other origins, and requires JSON for writes (no CORS headers). Request sizes are capped.
 - Starts empty (D17); the fictional jobs live only in `src/lib/home-preview.js` for the Home illustration.
 - Not built yet: job link fetch, matching, generation, DOCX/PDF export, Apify search, MCP connections. Scanned PDFs are read by the AI only (no local OCR).
-- Checks (2026-12-05): production build, 44 Node tests and `npm run test:browser` pass. The owner's first real reading (Claude Haiku 5.5) was refused with a 400 whose reason was hidden; the error now shows the provider's reason. Run the dev server on Node 22: on Node 20 pdf.js fails (`Promise.withResolvers`), so a PDF has no text fallback.
+- Checks (2026-12-05): production build, 44 Node tests and `npm run test:browser` pass. The owner's first real reading (Claude Haiku 5.5) was refused with a 400: the Anthropic account has no API credit. That 400 is now a billing error (not retried, says to add credit). The owner needs to add API credit, then try again. Run the dev server on Node 22: on Node 20 pdf.js fails (`Promise.withResolvers`), so a PDF has no text fallback.
 
 ## 11. Next steps
 
