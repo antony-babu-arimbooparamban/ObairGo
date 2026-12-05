@@ -14,7 +14,7 @@ const fallbackModels = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-
 
 // Turns SDK errors into messages a person can act on. Connection errors are checked first:
 // in both SDKs APIConnectionError is a subclass of APIError.
-function friendlyError(sdk, providerId, err) {
+export function friendlyError(sdk, providerId, err) {
   const name = providers[providerId].name;
   if (err instanceof ProviderError) return err;
   if (err instanceof sdk.APIConnectionError) return new ProviderError(`Could not reach ${name}. Check your internet connection and try again.`, 'connection');
@@ -22,7 +22,10 @@ function friendlyError(sdk, providerId, err) {
   const noCredit = (sdk.PaymentRequiredError && err instanceof sdk.PaymentRequiredError) || err?.code === 'insufficient_quota';
   if (noCredit) return new ProviderError(`Your ${name} account has no API credit. Add credit in the ${name} billing page. API usage is billed separately from ChatGPT Plus, Claude Pro and other chat plans.`, 'billing');
   if (err instanceof sdk.BadRequestError) return new ProviderError(`${name} could not process this request with the chosen model (400).`, 'bad-request');
-  if (err instanceof sdk.PermissionDeniedError) return new ProviderError(`This ${name} key is not allowed to do this. Check the key's permissions in the ${name} console.`, 'permission');
+  // OpenAI "Restricted" keys can lack the permissions ObairGo uses: listing models (key test) and the Responses API (reading and writing).
+  if (err instanceof sdk.PermissionDeniedError) return new ProviderError(providerId === 'openai'
+    ? 'This OpenAI key does not have the permissions ObairGo needs. In the OpenAI dashboard, edit the key (or create a new one) and set Permissions to All, or to Restricted with Models: Read and Responses: Write.'
+    : `This ${name} key is not allowed to do this. Check the key's permissions in the ${name} console.`, 'permission');
   if (err instanceof sdk.NotFoundError) return new ProviderError(`${name} does not offer this model to your key. Choose another model in Connectors.`, 'model');
   if (err instanceof sdk.RateLimitError) return new ProviderError(`${name} rate limit reached. Wait a minute and try again.`, 'rate-limit');
   if (err instanceof sdk.APIError) return new ProviderError(`${name} returned an error${err.status ? ` (${err.status})` : ''}. Try again in a moment.`, 'api');

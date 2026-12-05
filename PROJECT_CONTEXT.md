@@ -329,6 +329,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-04 | **Round 4: resume parsing questions** answered → D44–D51 (structured profile, AI suggestions only for headline/summary/skill groups, automatic parsing with the cost shown first, per-section compare on re-upload, PDF sent to the AI, CTC and preferred-location fields, summary rewrite, accepted defaults). |
 | 2026-12-04 | **Resume upload and parsing built (D44–D51).** Figma first (IDs in §8), then code. Upload goes to GridFS (`resumeFiles`), the same file is never stored or paid for twice, a new file replaces the old one. Text is extracted locally (pdfjs for PDF, mammoth for DOCX). The reading model gets the PDF itself (or the text for DOCX / models without PDF input) and answers with a strict JSON schema; facts are copied, only headline, summary and skill groups may be AI suggestions. Upload step shows the cost first and a 5-step reading card; Profile page rebuilt with entries, chips, Job preferences (CTC never in a generated resume), "Rewrite with AI" with accept/reject, and a per-section compare dialog ("Keep mine" by default). Without a key the file is kept and details are entered by hand. Build, 41 unit tests and the browser check pass; checked in the browser at 1440 px and 375 px, Light and Dark, with fictional resumes and a simulated reading (no paid API call). |
 | 2026-12-05 | **Owner decisions D52–D53.** Chat plans (ChatGPT Plus/Pro, Claude Free/Pro) don't include API access, so an MCP connector for keyless users will be built last (D52). Next: support every OpenAI and Anthropic model and pick the cheapest suitable one automatically (D53); round 5 questions before building. |
+| 2026-12-05 | **OpenAI key fix.** The owner's OpenAI key failed the test with 403: it was a Restricted key without permission to list models. The error now says what to set (Permissions All, or Restricted with Models: Read and Responses: Write). 42 unit tests pass. |
 
 ---
 
@@ -421,7 +422,7 @@ Next.js App Router, JavaScript and CSS cover Home, Dashboard, Jobs, Applications
 - **API safety:** every route accepts only localhost `Host` headers, rejects other origins, and requires JSON for writes (no CORS headers). Request sizes are capped.
 - Starts empty (D17); the fictional jobs live only in `src/lib/home-preview.js` for the Home illustration.
 - Not built yet: job link fetch, matching, generation, DOCX/PDF export, Apify search, MCP connections. Scanned PDFs are read by the AI only (no local OCR).
-- Checks (2026-12-04): production build, 41 Node tests and `npm run test:browser` pass. A real paid reading has not been run; the owner should try one with their key.
+- Checks (2026-12-05): production build, 42 Node tests and `npm run test:browser` pass. A real paid reading has not been run; the owner should try one with their key.
 
 ## 11. Next steps
 

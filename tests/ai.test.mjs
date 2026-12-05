@@ -77,3 +77,16 @@ test('removing a key disconnects the provider and its task choices', async t => 
   assert.deepEqual([status.providers[0].connected, status.taskModels.write], [false, null]);
   await assert.rejects(runAiTask(db, { task: 'write', prompt: 'x' }, { adapters: fake }), /Connect an AI provider/);
 });
+
+test('a key without the needed permissions says which OpenAI permissions to set', async () => {
+  const { default: OpenAI } = await import('openai');
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  const { friendlyError } = await import('../src/lib/server/ai-providers.js');
+  const denied = sdk => sdk.APIError.generate(403, { error: { message: 'Missing scopes' } }, 'Missing scopes', new Headers());
+  const openai = friendlyError(OpenAI, 'openai', denied(OpenAI));
+  assert.equal(openai.code, 'permission');
+  assert.match(openai.message, /Models: Read and Responses: Write/);
+  const anthropic = friendlyError(Anthropic, 'anthropic', denied(Anthropic));
+  assert.equal(anthropic.code, 'permission');
+  assert.match(anthropic.message, /Anthropic console/);
+});
