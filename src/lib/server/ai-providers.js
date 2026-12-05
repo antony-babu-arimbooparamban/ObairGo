@@ -14,6 +14,15 @@ const fallbackModels = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-
 
 // Turns SDK errors into messages a person can act on. Connection errors are checked first:
 // in both SDKs APIConnectionError is a subclass of APIError.
+// The error text from the response body: Anthropic sends { error: { message } }, OpenAI's SDK keeps { message }.
+function providerReason(err) {
+  const body = err?.error;
+  const text = body?.error?.message || body?.message;
+  if (typeof text !== 'string') return '';
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > 300 ? `${clean.slice(0, 297)}...` : clean;
+}
+
 export function friendlyError(sdk, providerId, err) {
   const name = providers[providerId].name;
   if (err instanceof ProviderError) return err;
@@ -21,7 +30,12 @@ export function friendlyError(sdk, providerId, err) {
   if (err instanceof sdk.AuthenticationError) return new ProviderError(`${name} rejected this API key. Check that you copied the whole key.`, 'auth');
   const noCredit = (sdk.PaymentRequiredError && err instanceof sdk.PaymentRequiredError) || err?.code === 'insufficient_quota';
   if (noCredit) return new ProviderError(`Your ${name} account has no API credit. Add credit in the ${name} billing page. API usage is billed separately from ChatGPT Plus, Claude Pro and other chat plans.`, 'billing');
-  if (err instanceof sdk.BadRequestError) return new ProviderError(`${name} could not process this request with the chosen model (400).`, 'bad-request');
+  if (err instanceof sdk.BadRequestError) {
+    // The provider's own reason (for example an unsupported setting) is what the person needs to fix it.
+    const reason = providerReason(err);
+    console.error(`[ObairGo] ${name} rejected a request (400)${err.requestID ? ` [${err.requestID}]` : ''}: ${reason || err.message}`);
+    return new ProviderError(`${name} could not process this request with the chosen model (400)${reason ? `: ${reason}` : '.'}`, 'bad-request');
+  }
   // OpenAI "Restricted" keys can lack the permissions ObairGo uses: listing models (key test) and the Responses API (reading and writing).
   if (err instanceof sdk.PermissionDeniedError) return new ProviderError(providerId === 'openai'
     ? 'This OpenAI key does not have the permissions ObairGo needs. In the OpenAI dashboard, edit the key (or create a new one) and set Permissions to All, or to Restricted with Models: Read and Responses: Write.'

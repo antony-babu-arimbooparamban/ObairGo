@@ -90,3 +90,29 @@ test('a key without the needed permissions says which OpenAI permissions to set'
   assert.equal(anthropic.code, 'permission');
   assert.match(anthropic.message, /Anthropic console/);
 });
+
+test('a rejected request (400) shows the provider\'s reason and is logged', async t => {
+  const logged = t.mock.method(console, 'error', () => {});
+  const { default: OpenAI } = await import('openai');
+  const { default: Anthropic } = await import('@anthropic-ai/sdk');
+  const { friendlyError } = await import('../src/lib/server/ai-providers.js');
+  const anthropic = friendlyError(Anthropic, 'anthropic', Anthropic.APIError.generate(400, { type: 'error', error: { type: 'invalid_request_error', message: 'output_config.effort: not supported\n for this model' } }, 'bad', new Headers()));
+  assert.equal(anthropic.code, 'bad-request');
+  assert.equal(anthropic.message, 'Anthropic could not process this request with the chosen model (400): output_config.effort: not supported for this model');
+  const openai = friendlyError(OpenAI, 'openai', OpenAI.APIError.generate(400, { error: { message: 'Invalid schema for response_format.' } }, 'bad', new Headers()));
+  assert.match(openai.message, /\(400\): Invalid schema for response_format\.$/);
+  const plain = friendlyError(Anthropic, 'anthropic', Anthropic.APIError.generate(400, undefined, 'bad', new Headers()));
+  assert.equal(plain.message, 'Anthropic could not process this request with the chosen model (400).');
+  assert.equal(logged.mock.callCount(), 3);
+});
+
+test('every request with a schema ends with one try without it', async () => {
+  const { requestPlan } = await import('../src/lib/server/ai.js');
+  const file = { name: 'cv.pdf', data: 'JVBERi0=' };
+  const schema = { type: 'object' };
+  const fileOnly = requestPlan({ prompt: 'read', file, textPrompt: null, schema }, { pdf: true, json: true });
+  assert.deepEqual(fileOnly.map(way => [Boolean(way.file), Boolean(way.schema)]), [[true, true], [true, false]]);
+  const withText = requestPlan({ prompt: 'read', file, textPrompt: 'text', schema }, { pdf: true, json: true });
+  assert.deepEqual(withText.map(way => [Boolean(way.file), Boolean(way.schema)]), [[true, true], [false, true], [false, false]]);
+  assert.equal(requestPlan({ prompt: 'read', file, textPrompt: 'text', schema }, { pdf: true, json: false }).every(way => !way.schema), true);
+});

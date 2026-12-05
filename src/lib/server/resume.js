@@ -50,7 +50,13 @@ export async function extractText(type, bytes) {
     catch { throw new HttpError(400, 'This DOCX file could not be opened. Save it again from Word or Google Docs, or upload a PDF.', 'unreadable'); }
   }
   try { return await pdfText(bytes); }
-  catch (err) { if (err instanceof HttpError) throw err; if (err?.name === 'PasswordException') throw new HttpError(400, 'This PDF is password protected. Upload a copy without a password.', 'unreadable'); return { text: '', pages: null }; }
+  catch (err) {
+    if (err instanceof HttpError) throw err;
+    if (err?.name === 'PasswordException') throw new HttpError(400, 'This PDF is password protected. Upload a copy without a password.', 'unreadable');
+    // The AI can still read the PDF itself, so the upload goes on without text; the log shows why (an old Node, for example).
+    console.error(`[ObairGo] Could not read text from this PDF: ${err?.message || err}`);
+    return { text: '', pages: null };
+  }
 }
 
 const words = text => (text.match(/\S+/g) || []).length;
@@ -124,10 +130,14 @@ export async function parseResume(db, { adapters, now = new Date() } = {}) {
     await col.updateOne({ _id: MASTER, hash: doc.hash }, { $set: { parse, draft, draftState: null } });
     return { resume: { ...doc, parse, draft, draftState: null }, draft, reused: false, costUsd: result.costUsd, limit: result.limit };
   } catch (err) {
-    const message = err instanceof HttpError ? err.message : 'Reading failed on the local server.';
-    await col.updateOne({ _id: MASTER, hash: doc.hash }, { $set: { parse: { status: 'failed', at: now, error: message, code: err?.code || '' } } });
-    if (err instanceof HttpError && err.code === 'bad-request') throw new HttpError(502, 'The model chosen for reading could not read this resume. Choose a Claude model for reading in Connectors, or upload a DOCX.', 'bad-request');
-    throw err;
+    // A rejected request keeps the provider's reason, so the person can see what to change.
+    const failure = err instanceof HttpError && err.code === 'bad-request'
+      ? new HttpError(502, `${err.message} Choose another model for reading in Connectors, or upload a DOCX.`, 'bad-request')
+      : err;
+    if (!(failure instanceof HttpError)) console.error('[ObairGo] Resume reading failed:', err);
+    const message = failure instanceof HttpError ? failure.message : 'Reading failed on the local server.';
+    await col.updateOne({ _id: MASTER, hash: doc.hash }, { $set: { parse: { status: 'failed', at: now, error: message, code: failure?.code || '' } } });
+    throw failure;
   }
 }
 

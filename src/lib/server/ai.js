@@ -144,14 +144,15 @@ export async function estimateTask(db, { task, system = '', prompt }, { adapters
 }
 
 // The ways to send one request, best first. A PDF goes to the model itself when it can read files (D48);
-// otherwise `textPrompt` (the extracted text) is sent. A model whose JSON support is unknown gets one try without the schema.
+// otherwise `textPrompt` (the extracted text) is sent. The last way asks for JSON without the schema: a model can
+// reject a schema even when it lists JSON support, and a rejected request (400) is not billed.
 export function requestPlan({ prompt, file, textPrompt, schema }, info = {}) {
   const json = schema && info.json !== false ? schema : null;
   const plan = [];
   if (file && info.pdf !== false) plan.push({ file, prompt, schema: json });
   if (file && textPrompt) plan.push({ file: null, prompt: textPrompt, schema: json });
   if (!file) plan.push({ file: null, prompt, schema: json });
-  if (json && info.json !== true && plan.length) plan.push({ ...plan[plan.length - 1], schema: null });
+  if (json && plan.length) plan.push({ ...plan[plan.length - 1], schema: null });
   return plan;
 }
 
