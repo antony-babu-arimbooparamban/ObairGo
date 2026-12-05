@@ -5,6 +5,8 @@ import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {MongoClient} from 'mongodb';
 import {makePdf} from '../tests/helpers/files.mjs';
+import {Client,InMemoryTransport} from '@modelcontextprotocol/client';
+import {createObairgoServer} from '../src/lib/server/mcp-server.js';
 
 // The check runs its own server with a throw-away database (obairgo_e2e_*) and build folder,
 // so your workspace in the obairgo database is never touched. OBAIRGO_TEST_URL uses a running server instead.
@@ -81,6 +83,13 @@ try {
  const keyCheck=await page.evaluate(async()=>{const r=await fetch('/api/ai/providers/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({apiKey:'short'})});const status=await fetch('/api/ai').then(r=>r.json());return [r.status,status.providers.every(p=>!p.connected)];});
  assert.deepEqual(keyCheck,[400,true]);
  assert.equal(await page.evaluate(async()=>(await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'text/plain'},body:'{}'})).status),415);
+ // D79: "Connect ObairGo to Claude" downloads the Claude Desktop extension made for this folder.
+ const claudeCard=page.locator('#claude');
+ await claudeCard.getByText('Not connected').waitFor();
+ const [extension]=await Promise.all([page.waitForEvent('download'),claudeCard.getByRole('link',{name:'Connect ObairGo to Claude'}).click()]);
+ assert.equal(extension.suggestedFilename(),'obairgo.mcpb');
+ await claudeCard.getByText('This card changes to Connected').waitFor();
+ await page.screenshot({path:`${output}/connectors-claude-desktop.png`});
  // Resume (D46, D51): without a connected AI the file is still saved, and the details are entered by hand.
  await page.goto(base+'/onboarding/upload',{waitUntil:'networkidle'});
  await page.getByText('Connect an AI provider to read your resume automatically.').waitFor();
@@ -113,7 +122,10 @@ try {
  await page.getByRole('alert').getByText('only opens public job pages').waitFor();
  await page.screenshot({path:`${output}/jobs-add-link-desktop.png`});
  await page.keyboard.press('Escape');
- assert.equal(await page.getByRole('button',{name:/^Analyze/}).isDisabled(),true);
+ // D80: without an API key the AI buttons become "Do this in Claude"; before connecting, they point to Connectors.
+ await page.locator('.match-card').getByRole('button',{name:'Do this in Claude'}).click();
+ await page.locator('.match-card').getByText('Connect ObairGo to Claude first').waitFor();
+ assert.equal(await page.locator('.match-card').getByRole('link',{name:'Go to Connectors'}).getAttribute('href'),'/connectors#claude');
  // A saved analysis (as the AI would return it) is checked against the profile in the browser, for free.
  const jobId=await page.evaluate(async()=>{const {workspace}=await fetch('/api/workspace').then(r=>r.json());const job={...workspace.jobs[0],analysis:{keywords:[{term:'React',aliases:['ReactJS'],importance:'high'},{term:'GraphQL',aliases:[],importance:'medium'},{term:'Kubernetes',aliases:['k8s'],importance:'low'}],experience:{min:3,max:null,text:''},degree:{level:'bachelor',field:'',text:''},recruiterEmail:'hiring@example.example',at:new Date().toISOString(),model:'claude-haiku-5-5',costUsd:0.0008},match:null};const at=new Date().toISOString();const doc={id:'browser-resume',jobId:job.id,type:'ATS resume',text:'Riya Example\nFrontend Engineer\nKochi | riya@example.com\n\nSKILLS\nReact, GraphQL\n\nEXPERIENCE\nFrontend Engineer, Example Studio | 01/2023 – Present | Kochi\n• Built accessible React screens',subject:'',recipient:'',version:1,versions:[{version:1,text:'x',at}],updatedAt:at};const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({upsertJobs:[job],upsertDocuments:[doc],documentOrder:['browser-email','browser-resume']})});if(!r.ok)throw new Error('Could not add the analysis');return job.id;});
  await page.goto(base+`/jobs?job=${jobId}`,{waitUntil:'networkidle'});
@@ -130,6 +142,18 @@ try {
  await saved();await page.reload();await page.locator('.match-ring').getByText('83%').waitFor();
  assert.equal(await page.getByRole('checkbox',{name:'I have GraphQL'}).isChecked(),true);
  await page.screenshot({path:`${output}/jobs-analyzed-desktop.png`,fullPage:true});
+ // D79: Claude saves a cover letter through the ObairGo extension; the open page shows it without a reload.
+ if(server){
+  const mongo=await new MongoClient('mongodb://127.0.0.1:27017').connect();
+  const claude=new Client({name:'claude-ai',version:'0.1.0'});const [a,b]=InMemoryTransport.createLinkedPair();
+  await createObairgoServer({getDb:async()=>mongo.db(dbName),version:'0.1.0'}).connect(a);await claude.connect(b);
+  const result=await claude.callTool({name:'save_documents',arguments:{job_id:jobId,cover_letter:'Dear Hiring Team,\n\nI build accessible React screens at Example Studio.\n\nSincerely,'}});
+  await claude.close();await mongo.close();
+  assert.notEqual(result.isError,true,result.content?.[0]?.text);
+  await page.getByText(/^Updated from Claude: .*Cover letter (re)?written\.$/).waitFor({timeout:15000});
+  await page.locator('.document-letter').getByText('Written in Claude').waitFor();
+  await page.screenshot({path:`${output}/jobs-updated-from-claude-desktop.png`});
+ }
  // D72: the resume downloads as a PDF made on this computer, named after the person, role and company.
  await page.locator('.document-resume summary').click();
  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('.document-resume').getByRole('button',{name:'Download PDF'}).click()]);

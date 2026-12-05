@@ -36,8 +36,11 @@ export const MAX_DOCUMENTS = 200;
 // The resume is not one of them: the server owns it (uploaded file, reading status, draft).
 export const settingKeys = ['onboarded', 'profileSaved', 'preferences', 'servers'];
 
-// How a job was added: typed in, read from the page's standard job details, read by the AI, or pasted (D63).
-export const jobSources = ['manual', 'details', 'ai', 'paste', 'link'];
+// How a job was added: typed in, read from the page's standard job details, read by the AI, pasted (D63), or added by Claude (D77).
+export const jobSources = ['manual', 'details', 'ai', 'paste', 'link', 'claude'];
+// Who wrote a document version: '' typed or edited by the person, 'ai' their API key, 'claude' Claude through the MCP connector (D78).
+export const writers = ['', 'ai', 'claude'];
+const writer = value => (writers.includes(value) ? value : '');
 const strings = (value, max) => Array.isArray(value) ? [...new Set(value.filter(s => typeof s === 'string' && s.trim()).map(s => s.trim().slice(0, 60)))].slice(0, max) : [];
 
 // Each sanitizer keeps only known fields, so secrets or design examples (sample: true) never load or save.
@@ -47,7 +50,7 @@ export function sanitizeJob(j) {
 }
 export function sanitizeDocument(d) {
   if (!d || d.sample === true || typeof d.id !== 'string' || !d.id || typeof d.jobId !== 'string' || !documentTypes.includes(d.type)) return null;
-  return { id: text(d.id, 100), jobId: text(d.jobId, 100), type: d.type, updatedAt: text(d.updatedAt, 100), text: text(d.text, 60000), subject: text(d.subject, 300), recipient: text(d.recipient, 254), version: Number.isInteger(d.version) ? d.version : 1, versions: Array.isArray(d.versions) ? d.versions.filter(v => v && Number.isInteger(v.version) && typeof v.text === 'string').slice(-20).map(v => ({ version: v.version, text: text(v.text, 60000), recipient: text(v.recipient ?? d.recipient, 254), subject: text(v.subject ?? d.subject, 300), at: text(v.at, 100) })) : [] };
+  return { id: text(d.id, 100), jobId: text(d.jobId, 100), type: d.type, updatedAt: text(d.updatedAt, 100), text: text(d.text, 60000), subject: text(d.subject, 300), recipient: text(d.recipient, 254), version: Number.isInteger(d.version) ? d.version : 1, by: writer(d.by), versions: Array.isArray(d.versions) ? d.versions.filter(v => v && Number.isInteger(v.version) && typeof v.text === 'string').slice(-20).map(v => ({ version: v.version, text: text(v.text, 60000), recipient: text(v.recipient ?? d.recipient, 254), subject: text(v.subject ?? d.subject, 300), at: text(v.at, 100), by: writer(v.by) })) : [] };
 }
 export function sanitizePreferences(p = {}) { return { theme: ['light','dark','system'].includes(p?.theme) ? p.theme : 'light', accent: ['green','violet','blue'].includes(p?.accent) ? p.accent : 'green', motion: ['system','reduce'].includes(p?.motion) ? p.motion : 'system' }; }
 export function sanitizeServers(list) { return Array.isArray(list) ? list.map(s => ({ id: text(s?.id, 100), name: text(s?.name, 160), url: safeServerUrl(s?.url) })).filter(s => s.id && s.name && s.url).slice(0, 20) : []; }
@@ -106,7 +109,7 @@ export function hasWorkspaceData(state) {
   return state.jobs.length > 0 || state.onboarded || state.profileSaved || state.servers.length > 0 || state.resume !== null || JSON.stringify(state.preferences) !== JSON.stringify(empty.preferences);
 }
 
-const addedText = { manual: 'Job saved manually', details: 'Job read from its link', ai: 'Job read from its link by AI', paste: 'Job saved from a pasted description', link: 'Job saved with its link' };
+const addedText = { manual: 'Job saved manually', details: 'Job read from its link', ai: 'Job read from its link by AI', paste: 'Job saved from a pasted description', link: 'Job saved with its link', claude: 'Job added in Claude' };
 export function addWorkspaceJob(state, input, id, at) {
   if (state.jobs.length >= MAX_JOBS) return { error: 'Your workspace has reached 200 jobs. Export a backup before removing old entries.' };
   const result = validateDraft(input, state.jobs);
@@ -127,7 +130,8 @@ export function saveDocumentVersion(state, id, changes, at) {
     if (d.id !== id) return d;
     const content = text(changes.text, 60000);
     const version = d.version + 1;
-    return { ...d, text: content, recipient: text(changes.recipient, 254), subject: text(changes.subject, 300), version, updatedAt: at, versions: [...d.versions.map(v=>({...v,recipient:v.recipient??d.recipient,subject:v.subject??d.subject})), { version, text: content, recipient: text(changes.recipient, 254), subject: text(changes.subject, 300), at }].slice(-20) };
+    const by = writer(changes.by);
+    return { ...d, text: content, recipient: text(changes.recipient, 254), subject: text(changes.subject, 300), version, by, updatedAt: at, versions: [...d.versions.map(v=>({...v,recipient:v.recipient??d.recipient,subject:v.subject??d.subject})), { version, text: content, recipient: text(changes.recipient, 254), subject: text(changes.subject, 300), at, by }].slice(-20) };
   }) };
 }
 
@@ -137,12 +141,13 @@ const editJob = (state, id, change) => ({ ...state, jobs: state.jobs.map(j => (j
 const logged = (job, text, at) => ({ ...job, updated: 'Just now', activity: [{ text, at }, ...job.activity].slice(0, 100) });
 
 // A new analysis replaces the old one; the match is worked out from the profile as it is now.
-export function setJobAnalysis(state, id, analysis, at) {
+export function setJobAnalysis(state, id, analysis, at, { by = '' } = {}) {
   const clean = sanitizeAnalysis(analysis);
   if (!clean) return state;
   const next = refreshMatches(editJob(state, id, j => ({ ...j, analysis: clean })));
   const job = next.jobs.find(j => j.id === id);
-  return job ? editJob(next, id, j => logged(j, job.match === null ? 'Job analyzed' : `Job analyzed · ${job.match}% match`, at)) : next;
+  const what = by === 'claude' ? 'Job analyzed in Claude' : 'Job analyzed';
+  return job ? editJob(next, id, j => logged(j, job.match === null ? what : `${what} · ${job.match}% match`, at)) : next;
 }
 
 // "I have this" (D67): counts for this job and its files. Undo removes it again.
@@ -176,7 +181,7 @@ export function settleRecruiterEmail(state, id, use, at) {
 
 const kindTypes = { resume: 'ATS resume', letter: 'Cover letter', email: 'Email draft' };
 // Generated texts become new versions of the job's files; earlier versions stay in history (D68, D71).
-export function saveGeneratedDocuments(state, jobId, documents, { at, makeId, regenerated = false }) {
+export function saveGeneratedDocuments(state, jobId, documents, { at, makeId, regenerated = false, by = 'ai' }) {
   const job = state.jobs.find(j => j.id === jobId);
   if (!job) return { state, ids: {} };
   let next = state; const ids = {};
@@ -186,17 +191,17 @@ export function saveGeneratedDocuments(state, jobId, documents, { at, makeId, re
     const existing = next.documents.find(d => d.jobId === jobId && d.type === type);
     const subject = typeof doc.subject === 'string' ? doc.subject : existing?.subject || '';
     const recipient = existing?.recipient || job.email || '';
-    if (existing) { next = saveDocumentVersion(next, existing.id, { text: doc.text, recipient, subject }, at); ids[kind] = existing.id; continue; }
+    if (existing) { next = saveDocumentVersion(next, existing.id, { text: doc.text, recipient, subject, by }, at); ids[kind] = existing.id; continue; }
     if (next.documents.length >= MAX_DOCUMENTS) break;
     const id = makeId();
     const content = text(doc.text, 60000);
-    next = { ...next, documents: [...next.documents, { id, jobId, type, updatedAt: at, text: content, subject: text(subject, 300), recipient: text(recipient, 254), version: 1, versions: [{ version: 1, text: content, recipient: text(recipient, 254), subject: text(subject, 300), at }] }] };
+    next = { ...next, documents: [...next.documents, { id, jobId, type, updatedAt: at, text: content, subject: text(subject, 300), recipient: text(recipient, 254), version: 1, by: writer(by), versions: [{ version: 1, text: content, recipient: text(recipient, 254), subject: text(subject, 300), at, by: writer(by) }] }] };
     ids[kind] = id;
   }
   const kinds = Object.keys(ids);
   if (!kinds.length) return { state, ids };
   const what = kinds.length === 3 ? 'Resume, cover letter and email written' : `${kinds.map(k => kindTypes[k]).join(' and ')} ${regenerated ? 'rewritten' : 'written'}`;
-  return { state: editJob(next, jobId, j => logged(j, what, at)), ids };
+  return { state: editJob(next, jobId, j => logged(j, by === 'claude' ? `${what} in Claude` : what, at)), ids };
 }
 
 export function safeServerUrl(value) {

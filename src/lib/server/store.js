@@ -11,6 +11,7 @@ const ordered = (items, order = []) => { const rank = new Map(order.map((id, i) 
 const idList = (value, max) => Array.isArray(value) ? [...new Set(value.filter(id => typeof id === 'string' && id && id.length <= 100))].slice(0, max) : [];
 
 // The workspace as the browser uses it. `initialized` is false until the first save or import.
+// `revision` counts saves, so the browser sees when Claude (through the MCP connector) changed something (D80).
 export async function loadWorkspace(db) {
   const [settings, profile, jobs, documents, resume] = await Promise.all([
     db.collection('settings').findOne({ _id: WORKSPACE }),
@@ -27,11 +28,18 @@ export async function loadWorkspace(db) {
     profile: profile ? fromRecord(profile) : {},
     ...Object.fromEntries(settingKeys.map(key => [key, settings[key]])),
   };
-  return { initialized: true, workspace: { ...hydrateWorkspace(raw), resume: publicResume(resume) } };
+  return { initialized: true, revision: settings.revision || 0, workspace: { ...hydrateWorkspace(raw), resume: publicResume(resume) } };
+}
+
+// The save counter and who saved last: 'browser' or 'claude'.
+export async function workspaceRevision(db) {
+  const settings = await db.collection('settings').findOne({ _id: WORKSPACE }, { projection: { revision: 1, changedBy: 1, updatedAt: 1 } });
+  return { revision: settings?.revision || 0, changedBy: settings?.changedBy || '', updatedAt: settings?.updatedAt || null };
 }
 
 // Applies the changes from workspaceDiff. Every value is sanitized again here.
-export async function applySync(db, ops, now = new Date()) {
+// `by` says who saved: the browser, or Claude through the MCP connector.
+export async function applySync(db, ops, now = new Date(), { by = 'browser' } = {}) {
   if (!ops || typeof ops !== 'object' || Array.isArray(ops)) throw new HttpError(400, 'Nothing to save.');
   const jobsCol = db.collection('jobs'); const docsCol = db.collection('documents');
   const upsertJobs = Array.isArray(ops.upsertJobs) ? ops.upsertJobs.slice(0, MAX_JOBS).map(sanitizeJob).filter(Boolean) : [];
@@ -65,13 +73,13 @@ export async function applySync(db, ops, now = new Date()) {
 
   if (ops.profile !== undefined) await db.collection('profile').replaceOne({ _id: 'me' }, { _id: 'me', ...sanitizeProfile(ops.profile) }, { upsert: true });
 
-  const set = { updatedAt: now };
+  const set = { updatedAt: now, changedBy: by === 'claude' ? 'claude' : 'browser' };
   if (ops.settings && typeof ops.settings === 'object') for (const key of settingKeys) if (key in ops.settings) set[key] = sanitizeSetting(key, ops.settings[key]);
   if (ops.jobOrder !== undefined) set.jobOrder = idList(ops.jobOrder, MAX_JOBS);
   if (ops.documentOrder !== undefined) set.documentOrder = idList(ops.documentOrder, MAX_DOCUMENTS);
   const defaults = Object.fromEntries(Object.entries({ version: 2, ...emptySettings(), createdAt: now }).filter(([key]) => !(key in set)));
-  await db.collection('settings').updateOne({ _id: WORKSPACE }, { $set: set, $setOnInsert: defaults }, { upsert: true });
-  return { saved: true, skipped };
+  const record = await db.collection('settings').findOneAndUpdate({ _id: WORKSPACE }, { $set: set, $setOnInsert: defaults, $inc: { revision: 1 } }, { upsert: true, returnDocument: 'after', projection: { revision: 1 } });
+  return { saved: true, skipped, revision: record?.revision || 0 };
 }
 
 function emptySettings() {

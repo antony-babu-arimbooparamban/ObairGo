@@ -9,6 +9,7 @@ import { aiTasks, formatRate, formatUsd, providers } from '@/lib/ai-catalog';
 import { Button, Icon } from '../ui/icon';
 import { Card, LinkButton, Notice, PageHeading } from '../ui/page-parts';
 import { Dialog } from '../ui/dialog';
+import { ClaudeCard } from './claude-card';
 
 // Provider status, task models and usage come from the local server. API keys never come back to the browser.
 function useAi(enabled = true) {
@@ -232,6 +233,7 @@ export default function Connectors() {
   const [adding, setAdding] = useState(false); const [error, setError] = useState(''); const [removing, setRemoving] = useState(null);
   function saveServer(e) { e.preventDefault(); const form = new FormData(e.currentTarget); const name = String(form.get('name') || '').trim(); const url = safeServerUrl(form.get('url')); if (!name || !url) { setError('Use a name and an HTTPS endpoint without credentials, query parameters or a fragment.'); return; } if (state.servers.length >= 20) { setError('A maximum of 20 server definitions can be saved.'); return; } if (state.servers.some(s => s.url === url)) { setError('This endpoint is already saved.'); return; } update(s => ({ ...s, servers: [...s.servers, { id: crypto.randomUUID(), name, url }] })); setAdding(false); setError(''); notify('Server definition saved. No token was stored and no connection was made.'); }
   return <main id="main-content" className="workspace-page"><PageHeading title="Connectors" description="Connect the tools that power your applications. Your keys stay on this computer."><Button icon="imgIcon5" onClick={() => setAdding(true)}>Add connector</Button></PageHeading>
+    <ClaudeCard/>
     <header><h2>AI providers</h2><p className="muted">Bring your own API key. API usage is billed by your provider.</p></header>
     {ai.error && <p className="form-error" role="alert">{ai.error}</p>}
     <ProviderCards ai={ai}/>

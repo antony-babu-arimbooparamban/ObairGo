@@ -10,6 +10,19 @@ import { DatabaseSetup } from './database-setup';
 
 // Only the theme choice is cached in the browser, so the first paint uses it. Everything else lives in MongoDB (D35).
 const PREFERENCES_KEY = 'obairgo.preferences';
+// How often an open page checks whether Claude (or another tab) saved changes (D79).
+const SYNC_MS = 4000;
+
+// "Updated from Claude: Northwind · Job analyzed · 82% match." from the newest activity Claude added, or null when
+// Claude changed nothing on this page (another tab saved).
+function claudeSummary(before, after, byClaude) {
+  const seen = new Set(before.jobs.flatMap(job => job.activity.map(a => `${job.id}|${a.at}|${a.text}`)));
+  const added = after.jobs.flatMap(job => job.activity.filter(a => !seen.has(`${job.id}|${a.at}|${a.text}`)).map(a => ({ job, ...a })))
+    .filter(a => byClaude || a.text.includes(' in Claude'));
+  const newest = added.sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+  if (newest) return `Updated from Claude: ${newest.job.company} · ${newest.text.replace(' in Claude', '')}.`;
+  return byClaude ? 'Updated from Claude.' : null;
+}
 
 function readBrowserWorkspace() {
   try { const raw = localStorage.getItem(WORKSPACE_KEY); const legacy = localStorage.getItem(DRAFTS_KEY); return raw === null && legacy === null ? null : hydrateWorkspace(raw, legacy); }
@@ -27,6 +40,8 @@ export function WorkspaceProvider({ children }) {
   const [cachedPreferences, setCachedPreferences] = useState(null);
   const [notice, notify] = useState('');
   const timer = useRef(null); const busy = useRef(false); const failures = useRef(0); const flushRef = useRef(null);
+  // The database's change counter as this page last loaded or saved it; `stale` means someone else saved in between.
+  const revision = useRef(0); const stale = useRef(false); const syncing = useRef(false); const syncRef = useRef(null);
   const pathname = usePathname();
   const ready = status.db === 'ok';
   // pending → saving → saved (or failed). Also set on <html data-saving> for the browser check.
@@ -35,17 +50,18 @@ export function WorkspaceProvider({ children }) {
   const load = useCallback(async () => {
     setStatus(s => ({ ...s, db: s.db === 'ok' ? 'ok' : 'loading' }));
     try {
-      let { initialized, workspace } = await api('/api/workspace');
+      let { initialized, workspace, revision: rev } = await api('/api/workspace');
       if (!initialized) {
         // D37: data an earlier version kept in this browser moves into the empty database once.
         const browser = readBrowserWorkspace();
         if (browser && hasWorkspaceData(browser)) {
           try { await api('/api/workspace/import', { method: 'POST', body: { workspace: browser } }); clearBrowserWorkspace(); notify('Your earlier workspace moved from this browser into the local database.'); }
           catch (err) { if (err.status !== 409) throw err; }
-          ({ workspace } = await api('/api/workspace'));
+          ({ workspace, revision: rev } = await api('/api/workspace'));
         } else if (browser) clearBrowserWorkspace();
       }
       current.current = workspace; saved.current = workspace; setState(workspace);
+      revision.current = rev || 0; stale.current = false;
       setStatus({ db: 'ok', message: '' }); mark('saved');
       // Stored match percents follow the profile as it is now (a profile changed elsewhere, or older data).
       const fresh = refreshMatches(workspace);
@@ -65,8 +81,12 @@ export function WorkspaceProvider({ children }) {
     if (!ops) { mark('saved'); return; }
     busy.current = true; mark('saving');
     try {
-      await api('/api/workspace', { method: 'POST', body: ops });
+      const result = await api('/api/workspace', { method: 'POST', body: ops });
       saved.current = target;
+      if (Number.isInteger(result?.revision)) {
+        if (result.revision !== revision.current + 1) stale.current = true;
+        revision.current = result.revision;
+      }
       if (failures.current) notify('All changes are saved to the local database.');
       failures.current = 0; mark(current.current === target ? 'saved' : 'pending');
     } catch (err) {
@@ -93,6 +113,36 @@ export function WorkspaceProvider({ children }) {
     current.current = next; setState(next);
     if (saved.current) saved.current = inSync ? next : { ...saved.current, ...patch };
   }
+
+  // Loads what Claude (or another tab) saved. Changes made on this page are saved first and never overwritten:
+  // when the person is editing, the check waits for the next round.
+  syncRef.current = async () => {
+    if (!saved.current || syncing.current) return;
+    syncing.current = true;
+    try {
+      const latest = await api('/api/workspace/revision');
+      if (latest.revision <= revision.current && !stale.current) return;
+      if (current.current !== saved.current || busy.current) { flushRef.current(); return; }
+      const before = current.current;
+      const { workspace, revision: rev } = await api('/api/workspace');
+      if (current.current !== before || busy.current) return;
+      current.current = workspace; saved.current = workspace; setState(workspace);
+      revision.current = rev || latest.revision; stale.current = false;
+      const note = claudeSummary(before, workspace, latest.changedBy === 'claude');
+      if (note) notify(note);
+      const fresh = refreshMatches(workspace);
+      if (fresh !== workspace) update(fresh);
+    } catch { /* Checked again on the next round. */ }
+    finally { syncing.current = false; }
+  };
+  useEffect(() => {
+    if (!ready) return undefined;
+    const check = () => { if (document.visibilityState === 'visible') syncRef.current(); };
+    const interval = setInterval(check, SYNC_MS);
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(interval); window.removeEventListener('focus', check); document.removeEventListener('visibilitychange', check); };
+  }, [ready]);
 
   useEffect(() => {
     if (saving === 'saved') return undefined;

@@ -38,15 +38,18 @@ export const analysisSchema = object({
   recruiterEmail: text,
 });
 
-export const analysisSystem = `You read a job post and list what an applicant tracking system would look for in a resume. Return JSON.
-
-- keywords: at most 25 hard skills, tools, technologies, methods, domain knowledge and certifications the post asks for, most important first. Leave out soft skills (communication, teamwork, ownership, problem solving), years of experience, degrees, benefits and company values.
+// The rules are shared with Claude through the MCP connector (D78), so both paths list keywords the same way.
+export const analysisRules = `- keywords: at most 25 hard skills, tools, technologies, methods, domain knowledge and certifications the post asks for, most important first. Leave out soft skills (communication, teamwork, ownership, problem solving), years of experience, degrees, benefits and company values.
   - term: the short name as the post writes it, such as "React", "CI/CD" or "AWS".
   - aliases: other common spellings or names of the same thing, such as "React.js" and "ReactJS" for React. Never a different skill. Empty when there are none.
   - importance: "high" when the post requires it or repeats it, "medium" when it is listed as wanted, "low" when it is a nice-to-have or mentioned once in passing.
 - experience: minYears and maxYears as numbers written as text (for example "3"), empty when the post does not say. text: the post's own words about experience, or empty.
 - degree: level is the lowest degree the post requires (diploma, bachelor, master or doctorate), or empty when it requires none. field: the subject, if stated. text: the post's own words, or empty.
-- recruiterEmail: an email address the post gives for applying or for the recruiter, copied exactly; otherwise empty.
+- recruiterEmail: an email address the post gives for applying or for the recruiter, copied exactly; otherwise empty.`;
+
+export const analysisSystem = `You read a job post and list what an applicant tracking system would look for in a resume. Return JSON.
+
+${analysisRules}
 
 Return only the JSON.`;
 
@@ -65,9 +68,8 @@ export const documentsSchema = which => object(Object.assign({}, ...which.map(ki
 export const tones = ['Clear and professional', 'Professional and warm', 'Concise'];
 export const lengths = ['One page', 'Two pages', 'Short'];
 
-export const documentsSystem = `You write job application files for one candidate and one job. Return JSON.
-
-Honesty comes first:
+// Shared with Claude through the MCP connector (D78).
+export const documentsRules = `Honesty comes first:
 - Use only the facts in <profile>. Reword and reorder them so the most relevant come first for this job.
 - Never add an employer, job title, date, degree, school, certification, number, metric or achievement that is not in the profile. Never change a date or a title.
 - Use a keyword from <keywords> only when the profile shows it or it is listed under "The candidate confirmed". Leave the others out.
@@ -100,6 +102,10 @@ Rules for the resume: headings in capitals exactly as above; leave out a section
 The cover letter (when asked for) is 250 to 350 words in three or four paragraphs: why this role and company, two or three real achievements from the profile that match the job, and a short close. Start with "Dear Hiring Team at <company>," (or "Dear <name>," when the job names the recruiter). End with "Sincerely," on its own line. Do not write a name or signature; ObairGo adds them.
 
 The email (when asked for) has a subject and a body of 80 to 150 words: who the candidate is, why they fit, and that the resume and cover letter are attached. End with "Best regards," on its own line, without a name.`;
+
+export const documentsSystem = `You write job application files for one candidate and one job. Return JSON.
+
+${documentsRules}`;
 
 export function documentsPrompt({ job, facts, keywords, confirmed, which, tone, length }) {
   const asked = which.map(kind => ({ resume: `the resume (length: ${length})`, letter: 'the cover letter', email: 'the email' })[kind]).join(', ');

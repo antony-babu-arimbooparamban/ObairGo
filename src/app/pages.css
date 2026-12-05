@@ -746,4 +746,35 @@
   .resume-paper .paper-entry span { white-space:normal; }
   .document-menu-list { right:-8px; }
 }
+/* Use ObairGo in Claude (D74–D80, Figma 97:6725). */
+.button-ghost { border-color:transparent; background:transparent; color:var(--secondary); }
+.claude-card { display:flex; flex-direction:column; gap:20px; scroll-margin-top:96px; }
+.claude-card > header { display:flex; gap:16px; align-items:flex-start; }
+.claude-card > header > div { flex:1; min-width:0; }
+.claude-card > header h2 { font:var(--type-card-title); }
+.claude-card > header p { margin-top:4px; color:var(--secondary); max-width:640px; }
+.claude-tile { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:12px; background:var(--ai-soft-gradient); }
+.claude-steps { list-style:none; margin:0; padding:0; border:1px solid var(--border); border-radius:12px; }
+.claude-steps li { display:flex; gap:16px; align-items:flex-start; padding:16px; }
+.claude-steps li + li { border-top:1px solid var(--border); }
+.claude-steps strong { display:block; font-weight:500; }
+.claude-steps small { display:block; margin-top:2px; color:var(--secondary); }
+.claude-step-number { display:grid; place-items:center; flex:none; width:24px; height:24px; border-radius:999px; background:var(--brand-soft); color:var(--brand-strong); font-size:12px; }
+.claude-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.claude-status { display:grid; gap:10px; padding:16px; border:1px solid var(--border); border-radius:12px; }
+.claude-status p { color:var(--secondary); }
+.claude-status .claude-status-title { display:flex; flex-wrap:wrap; gap:10px; align-items:center; color:var(--text); }
+.claude-status-title strong { font-weight:500; }
+.claude-apify { display:flex; gap:16px; align-items:center; justify-content:space-between; padding-top:20px; border-top:1px solid var(--border); }
+.claude-apify strong { display:block; font-weight:500; }
+.claude-apify small { display:block; margin-top:2px; color:var(--secondary); }
+.claude-handoff { display:grid; gap:12px; margin-top:16px; padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+.panel > .claude-handoff:first-of-type { margin:0 0 16px; }
+.claude-handoff-title { display:flex; gap:8px; align-items:center; font-weight:500; }
+.claude-message { padding:12px; border-radius:8px; background:var(--muted); color:var(--text); overflow-wrap:anywhere; user-select:all; }
+.icon-text-button { display:inline-flex; gap:6px; align-items:center; }
+.match-card .notice, .editor-controls .notice { margin-top:16px; flex-direction:column; align-items:flex-start; gap:12px; }
+.writer-chip { display:inline-flex; width:max-content; margin:6px 4px 0; padding:2px 8px; border-radius:999px; font-size:12px; line-height:1.5; background:var(--muted); color:var(--secondary); }
+.writer-chip.writer-claude { background:var(--ai-soft); color:var(--ai); }
+@media (max-width:767px) { .claude-card > header, .claude-apify { flex-wrap:wrap; } }
 @media print { .resume-paper h3 { border-color:#b8bec7; color:black; } .resume-paper .paper-contact, .resume-paper .paper-entry span { color:#4a4f57; } }

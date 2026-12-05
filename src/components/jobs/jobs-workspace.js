@@ -14,7 +14,7 @@ import { analyzeJob, useJobCosts, useRunning } from './job-tasks';
 import { KeywordSummary, KeywordsCard, MatchCard } from './job-analysis';
 import { FilesCard } from './job-files';
 
-const sourceLabels = { manual: 'Manual entry', details: 'Job link · the page’s job data', ai: 'Job link · read by AI', paste: 'Job link · pasted description', link: 'Job link' };
+const sourceLabels = { manual: 'Manual entry', details: 'Job link · the page’s job data', ai: 'Job link · read by AI', paste: 'Job link · pasted description', link: 'Job link', claude: 'Added in Claude' };
 
 export default function JobsWorkspace({ initialId = '', initialStage = 'All', initialAdd = false, initialMethod = 'manual' }) {
   const { state, update, ready, notify }=useWorkspace();

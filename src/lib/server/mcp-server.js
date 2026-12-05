@@ -1,0 +1,307 @@
+import { randomUUID } from 'node:crypto';
+import { stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import { claudePrompts, claudeTools, promptText } from '../claude-connector.js';
+import { stages } from '../dashboard-data.js';
+import { normalizeJobUrl } from '../job-drafts.js';
+import { documentMatch, jobMatch, normalizeText, profileYears, sanitizeAnalysis } from '../job-match.js';
+import { exportNames } from '../resume-format.js';
+import { addWorkspaceJob, changeStage, documentTypes, saveGeneratedDocuments, setJobAnalysis, setKeywordConfirmed, workspaceDiff } from '../workspace.js';
+import { assembleEmail, assembleLetter, assembleResume, resumeFacts } from './application-text.js';
+import { blockedStatus, fetchPublicPage, findJobPosting, guessWorkMode, htmlToText, jobFromPosting, looksLikeLoginWall, pageTitle } from './job-fetch.js';
+import { analysisPrompt, analysisRules, documentsPrompt, documentsRules, lengths, tones } from './job-prompts.js';
+import { recordMcpUse } from './mcp-status.js';
+import { applySync, loadWorkspace } from './store.js';
+
+// ObairGo's MCP server (D74–D78). Claude does the AI work; ObairGo keeps the data, checks every value with the same
+// sanitizers as the web app, works out the match itself and hands Claude the same rules the API path uses.
+
+const instructions = `ObairGo is the person's own job-application workspace on this computer: their profile, saved jobs, keyword matches and application files. The ObairGo web app shows what you save at once.
+- Find jobs with list_jobs and get_job. For a job link: read_job_link, then add_job once the person wants it saved.
+- To analyze a job: get_analysis_brief, follow its rules exactly, then save_job_analysis. ObairGo works out the match % itself. Report it with the missing keywords, most important first, and ask which ones the person really has (confirm_keywords).
+- To write a resume, cover letter or email: get_writing_brief, follow its honesty rules and format exactly, then save_documents. Never invent an employer, title, date, degree, number or achievement.
+- To search job boards, use another connector (for example Apify) and save only the jobs the person picks with add_job.`;
+
+const PAGE_TEXT_LIMIT = 30_000;
+const read = { readOnlyHint: true, openWorldHint: false };
+const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const kindOf = { resume: 'resume', cover_letter: 'letter', email: 'email' };
+const typeOf = { resume: 'ATS resume', letter: 'Cover letter', email: 'Email draft' };
+
+// A problem the person can act on. The SDK turns a thrown error into a tool error Claude can read.
+const problem = message => new Error(message);
+const reply = value => ({ content: [{ type: 'text', text: JSON.stringify(value, null, 2) }] });
+
+function findJob(workspace, id) {
+  const job = workspace.jobs.find(j => j.id === id);
+  if (!job) throw problem(`ObairGo has no job with the id "${id}". Call list_jobs to see the saved jobs and their ids.`);
+  return job;
+}
+const filesFor = (workspace, job) => workspace.documents.filter(d => d.jobId === job.id);
+
+function matchView(job, profile, now) {
+  const match = jobMatch(job, profile, now);
+  if (!match) return null;
+  return {
+    percent: match.percent, target: job.target,
+    formula: `weight found ÷ total weight (High 3 · Medium 2 · Low 1) = ${match.found} ÷ ${match.total}`,
+    inProfile: match.results.filter(r => r.found).map(r => ({ term: r.term, importance: r.importance, where: r.confirmed ? ['Confirmed by the person'] : r.where })),
+    missing: match.results.filter(r => !r.found).map(r => ({ term: r.term, importance: r.importance })),
+    experience: match.experience, degree: match.degree,
+  };
+}
+
+function jobView(workspace, job, now, { fileText = false } = {}) {
+  const files = filesFor(workspace, job);
+  const found = job.analysis?.recruiterEmail;
+  return {
+    id: job.id, role: job.role, company: job.company, location: job.location, workMode: job.workMode, salary: job.salary,
+    url: job.url, recruiterEmail: job.email, stage: job.stage, description: job.description,
+    match: matchView(job, workspace.profile, now),
+    recruiterEmailInPost: found && !job.analysis.emailHandled && found !== job.email ? `${found} (the person can confirm it on the job page in ObairGo)` : undefined,
+    confirmedByPerson: job.confirmed,
+    files: files.map(d => ({ id: d.id, type: d.type, version: d.version, updatedAt: d.updatedAt, writtenBy: d.by === 'claude' ? 'Claude' : d.by === 'ai' ? 'AI (API key)' : 'the person', subject: d.subject || undefined, text: fileText ? d.text : undefined })),
+    next: !job.analysis ? 'Not analyzed yet: get_analysis_brief.' : !files.length ? 'No files yet: get_writing_brief.' : undefined,
+  };
+}
+
+export function createObairgoServer({ getDb, now = () => new Date(), getPage = fetchPublicPage, downloadsDir = path.join(os.homedir(), 'Downloads'), version = '0.1.0' } = {}) {
+  const server = new McpServer({ name: 'obairgo', title: 'ObairGo', version }, { instructions });
+  const meta = Object.fromEntries(claudeTools.map(t => [t.name, t]));
+
+  // Every tool reads the workspace fresh; changes are saved with the web app's own diff and sanitizers.
+  async function state() {
+    const db = await getDb();
+    const { workspace } = await loadWorkspace(db);
+    return { db, workspace };
+  }
+  async function save(db, base, next) {
+    const ops = workspaceDiff(base, next);
+    if (ops) await applySync(db, ops, now(), { by: 'claude' });
+  }
+  function tool(name, inputSchema, annotations, handler) {
+    server.registerTool(name, { title: meta[name].title, description: meta[name].description, inputSchema, annotations: { title: meta[name].title, ...annotations } }, async args => {
+      const result = reply(await handler(args || {}));
+      getDb().then(db => recordMcpUse(db, name, now())).catch(() => {});
+      return result;
+    });
+  }
+  const jobId = z.string().min(1).max(100).describe('The job id from list_jobs.');
+
+  tool('list_jobs', z.object({
+    stage: z.enum(stages).optional().describe('Only jobs in this stage.'),
+    search: z.string().max(100).optional().describe('Only jobs whose title or company contains this text.'),
+  }), read, async ({ stage, search }) => {
+    const { workspace } = await state();
+    const term = (search || '').trim().toLowerCase();
+    const jobs = workspace.jobs.filter(j => (!stage || j.stage === stage) && (!term || `${j.role} ${j.company}`.toLowerCase().includes(term)));
+    return {
+      count: jobs.length,
+      jobs: jobs.map(j => ({ id: j.id, role: j.role, company: j.company, location: j.location || undefined, stage: j.stage, match: j.match, target: j.target, analyzed: Boolean(j.analysis), files: filesFor(workspace, j).map(d => `${d.type} v${d.version}`) })),
+      profileSaved: workspace.profileSaved,
+    };
+  });
+
+  tool('get_job', z.object({ job_id: jobId, include_file_text: z.boolean().optional().describe('Also return the text of the job’s files.') }), read, async ({ job_id, include_file_text }) => {
+    const { workspace } = await state();
+    return jobView(workspace, findJob(workspace, job_id), now(), { fileText: include_file_text === true });
+  });
+
+  tool('get_profile', z.object({}), read, async () => {
+    const { workspace } = await state();
+    const p = workspace.profile;
+    return {
+      profileSaved: workspace.profileSaved, name: p.name, headline: p.headline, location: p.location, totalExperience: p.totalExperience,
+      skills: p.skills, facts: resumeFacts(p),
+      note: workspace.profileSaved ? 'Contact details and salary are left out on purpose; ObairGo adds the contact lines to files itself.' : 'The profile is not saved yet. Ask the person to complete it on the Profile page in ObairGo first.',
+    };
+  });
+
+  tool('read_job_link', z.object({ url: z.string().min(8).max(2000).describe('The job post’s http or https address.') }), { readOnlyHint: true, openWorldHint: true }, async ({ url }) => {
+    const page = await getPage(url);
+    const host = new URL(page.finalUrl).hostname.replace(/^www\./, '');
+    if (blockedStatus(page.status)) throw problem(`${host} does not let other apps open its job pages. Ask the person to open the post in their browser and paste the job description.`);
+    if (page.status >= 400) throw problem(`The job page answered with an error (${page.status}). Check the link, or ask the person to paste the job description.`);
+    if (page.type && !/html|xml|text\/plain/.test(page.type)) throw problem('This link opens a file, not a web page. Ask the person to paste the job description.');
+    let kept;
+    try { kept = normalizeJobUrl(url); } catch { kept = page.finalUrl; }
+    const posting = findJobPosting(page.text);
+    if (posting) {
+      const job = jobFromPosting(posting, kept);
+      if (job.role && job.description.length >= 200) return { found: 'The page’s standard job details', job, next: 'Show the person the title, company and location. If they want it saved, call add_job with these fields.' };
+    }
+    const text = htmlToText(page.text, { dropLayout: true });
+    if (looksLikeLoginWall(page.finalUrl, text)) throw problem('This site shows a sign-in page instead of the job. Ask the person to paste the job description.');
+    if (text.length < 200) throw problem('This page shows too little text; it may need a browser to load the job. Ask the person to paste the job description.');
+    return {
+      found: 'Page text (the page has no standard job details)', url: kept, title: pageTitle(page.text), text: text.slice(0, PAGE_TEXT_LIMIT),
+      next: 'Read the job from this text. Copy facts exactly: title, company, location, salary, an email for applying, and the description word for word with its line breaks. Never guess. If this is not one job post, say so. If the person wants it saved, call add_job.',
+    };
+  });
+
+  tool('add_job', z.object({
+    role: z.string().min(1).max(160).describe('Job title as the post writes it.'),
+    company: z.string().min(1).max(160),
+    description: z.string().min(50).max(30000).describe('The full job description, copied from the post with its line breaks.'),
+    location: z.string().max(160).optional(),
+    work_mode: z.enum(['Remote', 'Hybrid', 'On-site']).optional().describe('Only when the post says so.'),
+    salary: z.string().max(160).optional().describe('As the post writes it.'),
+    url: z.string().max(2000).optional().describe('The link to the post.'),
+    recruiter_email: z.string().max(254).optional().describe('An email the post gives for applying.'),
+  }), { ...write, idempotentHint: false }, async input => {
+    const { db, workspace } = await state();
+    let url = '';
+    try { url = normalizeJobUrl(input.url || ''); } catch { throw problem('The job link is not a valid http or https address.'); }
+    const same = url && workspace.jobs.find(j => { try { return normalizeJobUrl(j.url) === url; } catch { return false; } });
+    if (same) return { alreadySaved: true, id: same.id, role: same.role, company: same.company, next: 'This job is already in ObairGo; use this id.' };
+    const at = now().toISOString();
+    const result = addWorkspaceJob(workspace, { role: input.role, company: input.company, description: input.description, location: input.location || '', workMode: input.work_mode || '', salary: input.salary || '', url, email: input.recruiter_email || '', source: 'claude' }, randomUUID(), at);
+    if (result.error) throw problem(result.error);
+    // The web app's form defaults the work mode to Remote; a job from Claude keeps what the post says, or a guess from its text.
+    const job = { ...result.job, workMode: input.work_mode || guessWorkMode(input.location || '', input.description.slice(0, 2000)) || '' };
+    await save(db, workspace, { ...result.state, jobs: [job, ...result.state.jobs.slice(1)] });
+    return { saved: true, id: job.id, role: job.role, company: job.company, next: 'To see how well the profile matches, call get_analysis_brief with this id.' };
+  });
+
+  tool('get_analysis_brief', z.object({ job_id: jobId }), read, async ({ job_id }) => {
+    const { workspace } = await state();
+    const job = findJob(workspace, job_id);
+    if (job.description.trim().length < 50) throw problem('This job has no description yet. Ask the person to add it on the job page in ObairGo.');
+    return { rules: analysisRules, jobPost: analysisPrompt(job), next: 'List the keywords following these rules exactly, then call save_job_analysis with this job_id.' };
+  });
+
+  tool('save_job_analysis', z.object({
+    job_id: jobId,
+    keywords: z.array(z.object({
+      term: z.string().min(1).max(60),
+      aliases: z.array(z.string().max(60)).max(6).optional(),
+      importance: z.enum(['high', 'medium', 'low']),
+    })).min(1).max(25).describe('At most 25 hard skills, tools, methods, domain words and certifications, most important first.'),
+    experience: z.object({ min_years: z.number().min(0).max(50).optional(), max_years: z.number().min(0).max(50).optional(), text: z.string().max(200).optional() }).optional(),
+    degree: z.object({ level: z.enum(['', 'diploma', 'bachelor', 'master', 'doctorate']).optional(), field: z.string().max(120).optional(), text: z.string().max(200).optional() }).optional(),
+    recruiter_email: z.string().max(254).optional(),
+  }), { ...write, idempotentHint: true }, async ({ job_id, keywords, experience = {}, degree = {}, recruiter_email }) => {
+    const { db, workspace } = await state();
+    findJob(workspace, job_id);
+    const at = now();
+    const analysis = sanitizeAnalysis({ keywords, experience: { min: experience.min_years, max: experience.max_years, text: experience.text }, degree, recruiterEmail: recruiter_email, at: at.toISOString(), model: 'Claude', costUsd: null });
+    if (!analysis?.keywords.length) throw problem('No keywords to save.');
+    const next = setJobAnalysis(workspace, job_id, analysis, at.toISOString(), { by: 'claude' });
+    await save(db, workspace, next);
+    const view = jobView(next, findJob(next, job_id), at);
+    return { saved: true, match: view.match, recruiterEmailInPost: view.recruiterEmailInPost, next: 'Tell the person the match and the missing keywords, most important first. Ask which ones they really have; confirm_keywords counts them for this job.' };
+  });
+
+  tool('confirm_keywords', z.object({
+    job_id: jobId,
+    terms: z.array(z.string().min(1).max(60)).min(1).max(25).describe('Keywords from the analysis.'),
+    have: z.boolean().optional().describe('false takes a confirmation back. Default true.'),
+  }), { ...write, idempotentHint: true }, async ({ job_id, terms, have = true }) => {
+    const { db, workspace } = await state();
+    const job = findJob(workspace, job_id);
+    if (!job.analysis) throw problem('Analyze the job first (get_analysis_brief, then save_job_analysis).');
+    const known = new Map(job.analysis.keywords.flatMap(k => [k.term, ...k.aliases].map(name => [normalizeText(name), k.term])));
+    const matched = [...new Set(terms.map(t => known.get(normalizeText(t))).filter(Boolean))];
+    const unknown = terms.filter(t => !known.has(normalizeText(t)));
+    if (!matched.length) throw problem(`None of these are keywords of this job: ${unknown.join(', ')}. Use the terms from get_job.`);
+    const next = matched.reduce((s, term) => setKeywordConfirmed(s, job_id, term, have), workspace);
+    await save(db, workspace, next);
+    return { saved: true, confirmed: findJob(next, job_id).confirmed, notKeywords: unknown.length ? unknown : undefined, match: matchView(findJob(next, job_id), next.profile, now()) };
+  });
+
+  tool('get_writing_brief', z.object({
+    job_id: jobId,
+    which: z.array(z.enum(['resume', 'cover_letter', 'email'])).min(1).max(3).optional().describe('Default: all three.'),
+    tone: z.enum(tones).optional(),
+    length: z.enum(lengths).optional().describe('Resume length. Default: one page up to about five years of experience, otherwise two pages.'),
+  }), read, async ({ job_id, which, tone, length }) => {
+    const { workspace } = await state();
+    const job = findJob(workspace, job_id);
+    const profile = workspace.profile;
+    if (!workspace.profileSaved || (!profile.experience.length && !profile.skills.length && !profile.education.length)) throw problem('The ObairGo profile has no experience, skills or education yet. Ask the person to complete their profile in ObairGo first; files are written only from its facts.');
+    const kinds = ['resume', 'letter', 'email'].filter(kind => !which || which.some(w => kindOf[w] === kind));
+    const years = profileYears(profile, now());
+    const chosenLength = length || (years !== null && years > 5 ? 'Two pages' : 'One page');
+    const chosenTone = tone || tones[0];
+    const task = documentsPrompt({ job, facts: resumeFacts(profile), keywords: job.analysis?.keywords || [], confirmed: job.confirmed, which: kinds, tone: chosenTone, length: chosenLength });
+    return {
+      rules: documentsRules, task, tone: chosenTone, length: chosenLength,
+      next: `Write ${kinds.map(k => typeOf[k]).join(', ')} following the rules and the resume format exactly. Do not write the name, contact lines or signature; ObairGo adds them. Then call save_documents with job_id${kinds.includes('resume') ? ', resume' : ''}${kinds.includes('letter') ? ', cover_letter' : ''}${kinds.includes('email') ? ', email_subject and email_body' : ''}.`,
+    };
+  });
+
+  tool('save_documents', z.object({
+    job_id: jobId,
+    resume: z.string().max(55000).optional().describe('The resume body in ObairGo’s format, starting with SUMMARY. No name or contact lines.'),
+    cover_letter: z.string().max(20000).optional().describe('The letter from "Dear …" to "Sincerely,". No name or signature.'),
+    email_subject: z.string().max(300).optional(),
+    email_body: z.string().max(10000).optional().describe('Ends with "Best regards,". No name.'),
+  }), { ...write, idempotentHint: false }, async ({ job_id, resume, cover_letter, email_subject, email_body }) => {
+    const { db, workspace } = await state();
+    const job = findJob(workspace, job_id);
+    const p = workspace.profile;
+    const documents = {};
+    if (resume?.trim()) documents.resume = { text: assembleResume(p, resume) };
+    if (cover_letter?.trim()) documents.letter = { text: assembleLetter(p, cover_letter) };
+    if (email_body?.trim()) documents.email = { text: assembleEmail(p, email_body), subject: email_subject?.trim() || `Application for ${job.role}` };
+    const kinds = Object.keys(documents);
+    if (!kinds.length) throw problem('Nothing to save: send resume, cover_letter or email_body.');
+    const regenerated = kinds.every(kind => filesFor(workspace, job).some(d => d.type === typeOf[kind]));
+    const { state: next, ids } = saveGeneratedDocuments(workspace, job_id, documents, { at: now().toISOString(), makeId: randomUUID, regenerated, by: 'claude' });
+    if (!Object.keys(ids).length) throw problem('ObairGo can hold 200 files. Ask the person to remove old files first.');
+    await save(db, workspace, next);
+    const saved = next.documents.filter(d => Object.values(ids).includes(d.id));
+    const tailored = documents.resume ? documentMatch(job, documents.resume.text) : null;
+    return {
+      saved: saved.map(d => ({ id: d.id, type: d.type, version: d.version })),
+      match: { profile: findJob(next, job_id).match, tailoredResume: tailored?.percent ?? null },
+      next: 'The files are in ObairGo under this job. The person can edit them there and download PDF or DOCX, or you can call export_document.',
+    };
+  });
+
+  tool('set_job_stage', z.object({ job_id: jobId, stage: z.enum(stages) }), { ...write, idempotentHint: true }, async ({ job_id, stage }) => {
+    const { db, workspace } = await state();
+    const job = findJob(workspace, job_id);
+    if (job.stage === stage) return { saved: false, stage, note: `The job is already in ${stage}.` };
+    const next = changeStage(workspace, job_id, stage, now().toISOString());
+    await save(db, workspace, next);
+    return { saved: true, stage };
+  });
+
+  tool('export_document', z.object({
+    document_id: z.string().min(1).max(100).describe('A file id from get_job.'),
+    format: z.enum(['pdf', 'docx']),
+  }), { ...write, idempotentHint: false }, async ({ document_id, format }) => {
+    const { workspace } = await state();
+    const doc = workspace.documents.find(d => d.id === document_id);
+    if (!doc || !documentTypes.includes(doc.type)) throw problem(`ObairGo has no file with the id "${document_id}". get_job lists a job’s files.`);
+    if (doc.type === 'Email draft') throw problem('Email drafts are not exported as files. The person opens them in their mail app from ObairGo.');
+    const job = findJob(workspace, doc.jobId);
+    const { exportDocument } = await import('./document-export.js');
+    const names = exportNames({ type: doc.type, text: doc.text, profileName: workspace.profile.name, role: job.role, company: job.company, format });
+    const file = await freePath(downloadsDir, names.fileName);
+    await writeFile(file, await exportDocument({ text: doc.text, format, title: names.title }), { flag: 'wx' });
+    return { saved: file };
+  });
+
+  for (const prompt of claudePrompts) {
+    server.registerPrompt(prompt.name, { title: prompt.title, description: prompt.description, argsSchema: z.object({ job: z.string().min(1).max(2000).describe(prompt.argument) }) }, ({ job }) => ({
+      messages: [{ role: 'user', content: { type: 'text', text: promptText(prompt.name, job) } }],
+    }));
+  }
+
+  return server;
+}
+
+// "Name.pdf", or "Name (2).pdf" when the Downloads folder already has one.
+async function freePath(dir, fileName) {
+  const ext = path.extname(fileName); const base = fileName.slice(0, -ext.length);
+  for (let n = 1; n < 100; n += 1) {
+    const candidate = path.join(dir, n === 1 ? fileName : `${base} (${n})${ext}`);
+    try { await stat(candidate); } catch (err) { if (err.code === 'ENOENT') return candidate; throw err; }
+  }
+  throw problem('The Downloads folder already has 99 files with this name.');
+}
