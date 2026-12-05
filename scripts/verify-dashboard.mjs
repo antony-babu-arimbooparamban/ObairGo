@@ -13,7 +13,7 @@ const dbName=`obairgo_e2e_${randomBytes(4).toString('hex')}`;
 let server=null;let base=process.env.OBAIRGO_TEST_URL;
 if(!base){
  const port=3100;base=`http://127.0.0.1:${port}`;
- server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,MONGODB_URI:`mongodb://127.0.0.1:27017/${dbName}`,OBAIRGO_SECRET_KEY:randomBytes(32).toString('base64'),OBAIRGO_DIST_DIR:'.next-e2e'},stdio:['ignore','pipe','pipe']});
+ server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,MONGODB_URI:`mongodb://127.0.0.1:27017/${dbName}`,OBAIRGO_SECRET_KEY:randomBytes(32).toString('base64'),OBAIRGO_DIST_DIR:'.next-e2e',OBAIRGO_DAILY_CHECK:'off'},stdio:['ignore','pipe','pipe']});
  let log='';server.stdout.on('data',d=>log+=d);server.stderr.on('data',d=>log+=d);
  const started=Date.now();
  while(true){
@@ -75,6 +75,9 @@ try {
  await page.getByRole('heading',{name:'Usage and limits'}).waitFor();
  await page.getByLabel('Monthly limit in US dollars').fill('5');await page.getByRole('button',{name:'Save limit'}).click();
  await page.getByText('of $5.00').waitFor();
+ // D53: without a provider there is no model to choose, and nothing is sent.
+ await page.getByRole('heading',{name:'Models for each task'}).waitFor();
+ assert.equal(await page.getByRole('combobox',{name:'Model for writing',exact:true}).isDisabled(),true);
  const keyCheck=await page.evaluate(async()=>{const r=await fetch('/api/ai/providers/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({apiKey:'short'})});const status=await fetch('/api/ai').then(r=>r.json());return [r.status,status.providers.every(p=>!p.connected)];});
  assert.deepEqual(keyCheck,[400,true]);
  assert.equal(await page.evaluate(async()=>(await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'text/plain'},body:'{}'})).status),415);

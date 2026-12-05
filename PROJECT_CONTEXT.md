@@ -12,9 +12,9 @@
 
 | | |
 | --- | --- |
-| **Stage** | Frontend done; backend foundation done; **resume upload and AI parsing done** (2026-12-04): PDF/DOCX into GridFS, the reading model fills a structured profile, AI suggestions only for headline/summary/skill groups, per-section compare on re-upload, summary rewrite. Design ~95%, frontend UI ~92%, backend ~50% (not yet: job match, generation, Apify); whole product roughly 60%. |
-| **Working on** | Resume parsing (D44–D51) finished and committed. Waiting for the owner to try it with a real key. |
-| **Next** | All OpenAI and Anthropic models with automatic cheapest choice (D53, questions first) → job match and generation (D25–D28) → Apify (D29–D32) → MCP connector last (D52). |
+| **Stage** | Frontend done; backend foundation done; **resume upload and AI parsing done** (2026-12-04): PDF/DOCX into GridFS, the reading model fills a structured profile, AI suggestions only for headline/summary/skill groups, per-section compare on re-upload, summary rewrite. **All OpenAI and Anthropic models with "Automatic (cheapest)" per task done** (2026-12-05, D53–D62). Design ~95%, frontend UI ~93%, backend ~55% (not yet: job match, generation, Apify); whole product roughly 62%. |
+| **Working on** | D53 (all models, cheapest automatic) finished and committed. Waiting for the owner to add API credit and try a real resume. |
+| **Next** | Job match and generation (D25–D28) → Apify (D29–D32) → before going public (D34) → MCP connector last (D52). |
 | **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, all work committed, not pushed anywhere; public only when the whole project is complete, D34). **Node.js 22** (`.nvmrc`; run `nvm use`). |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
 
@@ -156,7 +156,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | # | Decision | Notes |
 | --- | --- | --- |
 | D52 | **An MCP connector for users without an API key, built last.** ChatGPT Plus/Pro and Claude Free/Pro plans do not include API access (only Claude Max, Ultra and Team include monthly API credits). So ObairGo will become an MCP connector that the Claude Desktop app or the ChatGPT app can use, letting the user's chat subscription do the AI work. **Build it after every other feature.** Check each app's plan limits for custom connectors and ask the owner's questions before building. | Chosen over copy-paste mode, free API tiers or local models, and API key only. Keeps the round 3 wish (Q7) that Free, Plus and Pro users can use ObairGo. |
-| D53 | **Support every OpenAI and Anthropic text model the key can use, and pick the cheapest suitable one automatically.** Details: D54–D61 (round 5). | Owner request, 2026-12-05. Built before Jobs, at the owner's choice. |
+| D53 | **Support every OpenAI and Anthropic text model the key can use, and pick the cheapest suitable one automatically.** Details: D54–D62 (round 5). | Owner request, 2026-12-05. Built before Jobs, at the owner's choice. **Built 2026-12-05** (§10a). |
 
 **Round 5 answers (owner, 2026-12-05): all models, cheapest automatic.** The owner chose A for every question and accepted the listed defaults.
 
@@ -170,7 +170,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | D59 | **Model lists and prices are checked once a day.** When a cheaper suitable model appears, Automatic switches to it and shows a short notice. | Q53 → A. |
 | D60 | **A model is tested before Automatic uses it:** one tiny request (under $0.0001). If it fails, the next cheapest is tried. | Q54 → A. |
 | D61 | **Figma first** for the Connectors "Models for each task" changes (Automatic option, price per model, notice), then code. | Q55 → A. |
-| D62 | **Defaults the owner accepted:** Automatic never picks a model without a known price ("price unknown" in the list); the dropdown shows each model's price; each model's output limit comes from the API so older models do not fail. | Listed with the round 5 questions. | Owner request, 2026-12-05. |
+| D62 | **Defaults the owner accepted:** Automatic never picks a model without a known price ("price unknown" in the list); the dropdown shows each model's price; each model's output limit comes from the API so older models do not fail. | Listed with the round 5 questions. |
 
 ---
 
@@ -269,6 +269,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 - **Sections:** Website `14:134`; Onboarding `21:327`; App/Dashboard/Jobs/entry `24:531`; Library/Connectors `35:3339`; Profile/Appearance `37:3748`; Document studio `38:4360`; States `43:5012`; Mobile workspace `44:5406`; Mobile setup/preferences `46:6045`; Dark `46:6335`; compact sidebar `50:6511`; dialogs `50:6423`; new app patterns `51:6528`; Archive `51:6527`. All remain on the one ObairGo page.
 - **Core screens:** Home `14:135`; Welcome `21:328`; Connect AI `21:397`; Upload resume `22:473`; Review profile `37:4134`; Dashboard `24:532`; Jobs `25:697`; Add job link `27:1483`, search `27:1959`, manual `41:5167`; Applications `35:3340`; Connectors `36:3555`; Profile `37:3749`; Appearance `38:4229`; ATS editor `38:4361`; cover letter `42:4820`; email draft `42:4935`.
 - **Resume parsing designs (D44–D51, round 4):** cost note on Upload resume `65:6498`; AI suggestion panel `66:6500`; Role editor `66:6555`; Job preferences card `66:6579`; Compare Row component `67:6583`; Compare dialog `67:6599`. All on the one ObairGo page.
+- **Models for each task (D53–D62, round 5):** wrapper `87:6630` inside Library/Connectors `35:3339`, with the card `87:6633` (Automatic option, price per model, cheaper-model notice, Chosen by you) and the states board `87:6685` (open model list with prices, provider switched, nothing can run, testing a new choice, set a price). Section `35:3339` grew by 518 px and the 7 sections below it moved down by 518 px.
 - **Other views:** Dark dashboard `46:6336`; compact dashboard `50:6512`; Add MCP `50:6424`; match explanation `50:6463`; change stage `50:6482`. Detailed mobile/state IDs are in docs/DESIGN.md.
 - **Website preview:** Screen slot `14:211` now contains editable Jobs sidebar clone `51:6529`, scaled to 1040 px wide. Earlier clone `26:1315` was replaced.
 - **Preserved earlier explorations:** Applications `29:2457`, Connectors `31:2812`, Profile `32:3026` are in Archive. Use the v0.3 IDs above for current work.
@@ -311,7 +312,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 - The owner authorized necessary enhancements while completing the whole design: duplicate-job warnings, editable/versioned documents, explicit deletion/disconnection confirmation, match explanations, manual fallback, connection tests and retry/empty/loading states.
 - Score labels distinguish profile match from tailored document match. Samples are illustrative; the exact scoring algorithm must be specified and tested during implementation. Scores are not hiring or ATS guarantees.
 - Email handoff opens recipient/subject/body in the user's mail app. **Download attachments separately and attach them manually.** Do not promise automatic mail-client attachments.
-- Feedback, exports, saving, model selection and connection tests are **designed behaviors**, not implemented features. The frames are editable; no wired click-through prototype was created.
+- Saving, connection tests and model selection are implemented (D35, D19, D53). Exports and some feedback states are still **designed behaviors** only. The frames are editable; no wired click-through prototype was created.
 - Sample dataset: 38 tracked = 12 Saved + 18 Applied + 3 Interview + 1 Offer + 4 Rejected; 26 applications sent and 8 responses (31%). Keep these examples consistent when expanding the designs.
 - Visual/structural checks covered product font families, editable text/components/vector hierarchy, clipping, button labels, sidebar widths, theme contrast and mobile provider controls. Current audited views contain no flattened full-UI image fills.
 - Nested layout overrides inside the old desktop Provider Card did not persist reliably in the Figma runtime. Use the dedicated Mobile Provider Card `55:6523` for narrow layouts.
@@ -346,6 +347,8 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-05 | **OpenAI key fix.** The owner's OpenAI key failed the test with 403: it was a Restricted key without permission to list models. The error now says what to set (Permissions All, or Restricted with Models: Read and Responses: Write). 42 unit tests pass. |
 | 2026-12-05 | **First real resume reading failed.** The owner's PDF is valid, but the dev server ran on Node 20, where pdf.js cannot read text, and Anthropic refused the PDF + schema request with a 400 that showed no reason. Now: a 400 shows the provider's reason and is logged with the request id; PDF text errors are logged; the server warns at start on Node below 22; every schema request ends with one try without the schema. 44 unit tests pass. The Node check first caused an Edge-runtime warning on every request, so Node-only startup code moved to `src/instrumentation-node.js` (Next.js pattern). Waiting for the owner to restart on Node 22 and retry. |
 | 2026-12-05 | **Reason found: no API credit.** With the reason visible, Anthropic's 400 said the credit balance is too low. Anthropic sends this as a 400, not a 402, so it was treated as a bad request and retried with other ways. It is now a billing error: no retries, and the message says to add credit in the Anthropic billing page (API billing is separate from Claude Pro). Owner to add credit and retry. |
+| 2026-12-05 | **Round 5 answered (D54–D62), all A.** |
+| 2026-12-05 | **All models, cheapest automatic (D53–D62) built.** Figma first (IDs in §8), then code. Every text model each key lists is offered, with its price; hidden: fine-tuned, non-text and dated copies ("Show all models" shows them). Prices: your own, then Anthropic's built-in list, then LiteLLM's public list (MIT; a copy ships in `model-list.js`, the app fetches a fresh one once a day). Each task defaults to "Automatic (cheapest)": reading = cheapest model that reads PDFs and returns JSON; writing = cheapest without the small tier (Haiku, mini, nano, GPT Luna/Terra, Lite, Flash) and older generations; never a model without a price, retiring, preview or special-purpose. A new Automatic choice is tested with a tiny request first; no credit or a missing permission moves Automatic to the other provider, a missing model to the next one; a hand-picked model is never swapped. Once a day (and on key test) lists and prices are refreshed and a move to a cheaper model leaves a notice. Output limit per model; reasoning effort only where supported. Build, 52 unit tests (with fake providers, no paid call) and the browser check pass; Connectors checked in the browser at 1440 px and 375 px with fictional records. |
 
 ---
 
@@ -445,26 +448,26 @@ The owner answered "all a".
 
 Next.js App Router, JavaScript and CSS cover Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. `/connections` redirects to Connectors. See [docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).
 
-- **Data lives in local MongoDB (D35).** Database `obairgo` (or `MONGODB_URI` in `.env.local`, local hosts only). Collections: `settings` (`workspace`: onboarding, preferences, MCP definitions, job/document order; `ai`: task models, monthly limit), `profile`, `jobs`, `documents`, `providers` (encrypted key, key hint, live model list, OpenAI prices), `usage` (one record per AI call: task, model, tokens, estimated cost), `resume` (one record `master`: file details, sha256, extracted text, reading status, the AI draft and whether it was used) and the GridFS bucket `resumeFiles` (the file itself).
+- **Data lives in local MongoDB (D35).** Database `obairgo` (or `MONGODB_URI` in `.env.local`, local hosts only). Collections: `settings` (`workspace`: onboarding, preferences, MCP definitions, job/document order; `ai`: hand-picked task models, Automatic's tested choice per task, cheaper-model notices, last daily check, monthly limit; `price-list`: today's copy of the public price list), `profile`, `jobs`, `documents`, `providers` (encrypted key, key hint, live model list, your own prices as `customPrices` [model ids contain dots], `blocked` for no credit / missing permission, `failed` models), `usage` (one record per AI call: task, model, tokens, estimated cost), `resume` (one record `master`: file details, sha256, extracted text, reading status, the AI draft and whether it was used) and the GridFS bucket `resumeFiles` (the file itself).
 - **Browser ↔ server:** `WorkspaceProvider` loads `GET /api/workspace` and keeps the same `update()` API. Each change is diffed against the last saved copy (`workspaceDiff`) and sent to `POST /api/workspace`; failed saves stay on the page and retry. Only the theme is cached in localStorage (`obairgo.preferences`). Earlier browser data imports once (D37).
 - **API keys (D20, D36):** AES-256-GCM with the provider id as associated data; `OBAIRGO_SECRET_KEY` is created on first start by `src/instrumentation-node.js` (loaded from `src/instrumentation.js` on Node.js only, which also warns when Node is older than 22). A pasted key is tested by listing models and saved only if it works. The browser only ever sees `••••` + last four characters.
 - **AI:** `src/lib/server/ai-providers.js` has one adapter per provider (official `@anthropic-ai/sdk` and `openai` SDKs). Anthropic calls stream, send `effort` only to models that support it, and use server-side refusal fallbacks (`fallbacks: "default"`) on Opus 5.5 / Sonnet 5.5 / Fable. Both adapters accept a PDF file block and a JSON schema. `src/lib/server/ai.js` resolves each task's model, runs a task (trying file + schema, then text, then no schema, moving on only after a 400 that is not billed) and records usage; `taskPreview` gives the usual cost shown before a call (D21).
+- **Models and Automatic (D53–D62):** `src/lib/server/models.js` (pure rules: price order yours > Anthropic built-in > public list, hidden models, what Automatic may pick, ranking by the cost of a usual request: reading 6,000 in / 2,000 out, writing 4,000 in / 3,000 out; ties go to the newer model, then Anthropic before OpenAI; at the same cost the current choice stays). `src/lib/server/price-list.js` fetches and trims LiteLLM's list (MIT, OpenAI and Anthropic only, per million tokens); `src/lib/server/model-list.js` is the copy that ships, regenerated with `node scripts/update-model-list.mjs`. `ai.js` tests a new Automatic choice with a tiny request (recorded in `usage` as task `check`; a 400 on the test counts as a pass), blocks a provider on billing/permission/auth errors and marks a model failed on 404, and moves Automatic on (up to 3 rounds per request). `startBackgroundRefresh` (from `instrumentation-node.js`, hourly check, first after 20 s; `OBAIRGO_DAILY_CHECK=off` turns it off) runs the daily refresh: price list, model lists, clear blocked/failed, choose again with a notice when cheaper. Connectors: model menu per task with prices, "Show all models", notices, no-credit warnings, "Use Automatic", price editor. When no model can read, the resume upload says why (no provider, no credit, nothing suitable).
 - **Resume (D44–D51):** `src/lib/server/resume.js` (upload, type check by magic bytes, 10 MB, 20 pages, text extraction, reading with a one-at-a-time claim, draft settle), `resume-prompt.js` (schema and rules: copy facts exactly; no date of birth, gender, salary), `profile-ai.js` (summary rewrite from facts only, no contact details or CTC). Routes: `GET/POST /api/resume`, `POST /api/resume/parse`, `POST /api/resume/draft`, `POST /api/profile/summary`. The structured profile model (entries, chips, sources, total experience from dates, compare and merge) is in `src/lib/profile.js`, shared by browser and server. The browser never receives the extracted text.
 - **API safety:** every route accepts only localhost `Host` headers, rejects other origins, and requires JSON for writes (no CORS headers). Request sizes are capped.
 - Starts empty (D17); the fictional jobs live only in `src/lib/home-preview.js` for the Home illustration.
 - Not built yet: job link fetch, matching, generation, DOCX/PDF export, Apify search, MCP connections. Scanned PDFs are read by the AI only (no local OCR).
-- Checks (2026-12-05): production build, 44 Node tests and `npm run test:browser` pass. The owner's first real reading (Claude Haiku 5.5) was refused with a 400: the Anthropic account has no API credit. That 400 is now a billing error (not retried, says to add credit). The owner needs to add API credit, then try again. Run the dev server on Node 22: on Node 20 pdf.js fails (`Promise.withResolvers`), so a PDF has no text fallback.
+- Checks (2026-12-05, after D53): production build, 52 Node tests and `npm run test:browser` pass. The owner's first real reading (Claude Haiku 5.5) was refused with a 400: the Anthropic account has no API credit. That 400 is now a billing error (not retried, says to add credit). The owner needs to add API credit, then try again. Run the dev server on Node 22: on Node 20 pdf.js fails (`Promise.withResolvers`), so a PDF has no text fallback.
 
 ## 11. Next steps
 
-As of 2026-12-05, after resume parsing. The owner confirms the order.
+As of 2026-12-05, after D53. The owner confirms the order.
 
-1. **Owner check:** upload a real resume with a connected key and report anything the reading got wrong.
-2. **All models (D53):** every OpenAI and Anthropic text model the key can use, cheapest suitable one chosen automatically. Round 5 questions first.
-3. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation with the writing model, DOCX + PDF export (D28).
-4. **Apify:** research which job-board actors work (D30), let the owner pick (Q32), then search by API token (D29) in the candidate's city (D31), 25 results (D32). The Apify token gets the same encrypted storage as AI keys.
-5. **MCP connector (D52), last:** so Free, Plus and Pro chat-plan users can use ObairGo without an API key.
-6. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33). Do not push or publish without explicit instruction.
+1. **Owner check:** add API credit (Anthropic or OpenAI), upload a real resume and report anything the reading got wrong. Look at Connectors → Models for each task: both tasks should say "Automatic".
+2. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation with the writing model, DOCX + PDF export (D28).
+3. **Apify:** research which job-board actors work (D30), let the owner pick (Q32), then search by API token (D29) in the candidate's city (D31), 25 results (D32). The Apify token gets the same encrypted storage as AI keys.
+4. **MCP connector (D52), last:** so Free, Plus and Pro chat-plan users can use ObairGo without an API key.
+5. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33), credit LiteLLM's MIT price list. Do not push or publish without explicit instruction.
 
 ---
 
@@ -475,11 +478,11 @@ ObairGo/
 ├── src/app/               App Router pages, root layout and CSS
 ├── src/app/api/           local API: workspace, import, health, AI providers, usage, resume, profile summary
 ├── src/components/        shared shell, UI controls, page components, database setup screen
-├── src/lib/               workspace and profile models, AI catalog (tasks, defaults, prices), API client
-├── src/lib/server/        server only: MongoDB, encryption, AI adapters and runner, resume reading, request guard
+├── src/lib/               workspace and profile models, AI catalog (tasks, Anthropic prices), API client
+├── src/lib/server/        server only: MongoDB, encryption, AI adapters and runner, model rules and price list, resume reading, request guard
 ├── src/instrumentation.js loads instrumentation-node.js on Node.js: Node 22 warning, OBAIRGO_SECRET_KEY on first start
 ├── public/                original Figma assets/fonts after download
-├── scripts/               asset download/check and browser verification
+├── scripts/               asset download/check, browser verification, update-model-list.mjs
 ├── tests/                 unit tests; MongoDB tests use throw-away obairgo_test_* databases
 ├── .nvmrc                 Node.js 22
 ├── .env.local             (git-ignored) OBAIRGO_SECRET_KEY, optional MONGODB_URI

@@ -3,7 +3,7 @@ import { GridFSBucket } from 'mongodb';
 import mammoth from 'mammoth';
 import { aiTasks } from '../ai-catalog.js';
 import { profileFromParsed, sanitizeProfile } from '../profile.js';
-import { runAiTask, taskPreview } from './ai.js';
+import { runAiTask, taskPreview, taskProblem } from './ai.js';
 import { HttpError } from './http.js';
 import { readJsonAnswer, resumePrompt, resumeSchema, resumeSystem, resumeTextPrompt } from './resume-prompt.js';
 
@@ -109,7 +109,10 @@ export async function parseResume(db, { adapters, now = new Date() } = {}) {
   if (doc.draft && doc.parse?.status === 'ready') return { resume: doc, draft: doc.draft, reused: true };
   const preview = await taskPreview(db, 'parse', typicalParse);
   if (!preview) {
+    // No provider, or every connected account has no credit or lacks a permission (D56).
+    const problem = await taskProblem(db, 'parse');
     await col.updateOne({ _id: MASTER }, { $set: { parse: { status: 'no-ai', at: now } } });
+    if (problem && problem.reason !== 'none') throw new HttpError(400, `${problem.message} You can enter your details by hand meanwhile.`, 'ai-unavailable');
     throw new HttpError(400, 'Connect an AI provider in Connectors to read your resume. You can enter your details by hand meanwhile.', 'no-model');
   }
   // Only one reading at a time; a reading that never finished is retried after five minutes.
@@ -151,5 +154,7 @@ export async function settleDraft(db, action) {
 // Everything the upload and profile pages need: the resume, a pending draft, and what reading and rewriting cost.
 export async function resumeView(db) {
   const [doc, reading, writing] = await Promise.all([getResume(db), taskPreview(db, 'parse', typicalParse), taskPreview(db, 'write', typicalRewrite)]);
-  return { resume: publicResume(doc), draft: doc?.draft && !doc.draftState ? sanitizeProfile(doc.draft) : null, reading, writing };
+  // Connected but unable to read (no credit, missing permission): say why instead of "connect AI".
+  const problem = reading ? null : await taskProblem(db, 'parse');
+  return { resume: publicResume(doc), draft: doc?.draft && !doc.draftState ? sanitizeProfile(doc.draft) : null, reading, writing, readingProblem: problem && problem.reason !== 'none' ? problem.message : null };
 }

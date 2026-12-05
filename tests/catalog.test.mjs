@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateCostUsd, limitLevel, monthKey, priceFor, validPrice } from '../src/lib/ai-catalog.js';
+import { anthropicPrices, estimateCostUsd, formatRate, limitLevel, monthKey, validPrice } from '../src/lib/ai-catalog.js';
 import { addWorkspaceJob, changeStage, emptyWorkspace, hasWorkspaceData, workspaceDiff } from '../src/lib/workspace.js';
 import { localMongoTarget } from '../src/lib/server/db.js';
 import { guard } from '../src/lib/server/http.js';
 
-test('cost estimates use per-million prices, the long-prompt rate and user-entered OpenAI prices', () => {
-  const opus = priceFor('anthropic', 'claude-opus-5-5');
+test('cost estimates use per-million prices, the long-prompt rate and the cache prices', () => {
+  const opus = anthropicPrices['claude-opus-5-5'];
   assert.equal(estimateCostUsd(opus, { inputTokens: 1_000_000, outputTokens: 100_000 }), 6);
-  const haiku = priceFor('anthropic', 'claude-haiku-5-5');
+  const haiku = anthropicPrices['claude-haiku-5-5'];
   assert.equal(estimateCostUsd(haiku, { inputTokens: 10_000, outputTokens: 2_000 }), 0.002);
   assert.equal(estimateCostUsd(haiku, { inputTokens: 200_000, outputTokens: 0 }), 0.1);
-  assert.equal(priceFor('openai', 'model-x', {}), null);
-  assert.deepEqual(priceFor('openai', 'model-x', { 'model-x': { input: 1, output: 4 } }), { input: 1, output: 4 });
+  assert.equal(estimateCostUsd({ input: 2, output: 10, cacheWrite: 3 }, { cacheWriteTokens: 1_000_000 }), 3);
   assert.equal(estimateCostUsd(null, { inputTokens: 5 }), null);
   assert.equal(validPrice({ input: -1, output: 2 }), null);
+  assert.equal(validPrice({ input: null, output: 2 }), null, 'an empty box is not a free model');
+  assert.deepEqual(validPrice({ input: '1', output: 4 }), { input: 1, output: 4 });
+  assert.deepEqual([formatRate(0.1), formatRate(2), formatRate(0.075), formatRate(undefined)], ['$0.10', '$2.00', '$0.075', '—']);
 });
 test('the monthly limit only warns: ok below 80%, near from 80%, over at the limit, none without a limit', () => {
   assert.deepEqual(limitLevel(1, null), { level: 'none', percent: null });

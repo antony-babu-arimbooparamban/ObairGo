@@ -5,7 +5,7 @@ import { useWorkspace } from '../workspace-provider';
 import { safeServerUrl } from '@/lib/workspace';
 import { exportWorkspace } from '@/lib/client-files';
 import { api } from '@/lib/api-client';
-import { aiTasks, defaultModels, formatUsd, priceFor, providers, pricesChecked } from '@/lib/ai-catalog';
+import { aiTasks, formatRate, formatUsd, providers } from '@/lib/ai-catalog';
 import { Button, Icon } from '../ui/icon';
 import { Card, LinkButton, Notice, PageHeading } from '../ui/page-parts';
 import { Dialog } from '../ui/dialog';
@@ -46,12 +46,13 @@ function ProviderCard({ provider, status, onStatus }) {
     try { const result = await api(`/api/ai/providers/${provider.id}`, { method: 'DELETE' }); onStatus(result.status); setMessage(null); notify(`${name} key removed from this computer.`); }
     catch (err) { setMessage({ kind: 'error', text: err.message }); }
   }
-  const state = !connected ? ['Not connected', ''] : status.error ? ['Needs attention', 'status-error'] : ['Connected', 'status-ok'];
+  const blocked = connected && status.blocked;
+  const state = !connected ? ['Not connected', ''] : status.error ? ['Needs attention', 'status-error'] : blocked ? [blocked.code === 'billing' ? 'No API credit' : 'Needs attention', 'status-warn'] : ['Connected', 'status-ok'];
   return <section className="panel provider-card">
-    <header><span className={`provider-initial provider-${provider.id}`}>{initial}</span><div><h3>{name}</h3><small>{connected ? `Key ${status.keyHint} · ${status.models.length} models` : `${name} API key`}</small></div><span className={`connection-status ${state[1]}`}>{state[0]}</span></header>
+    <header><span className={`provider-initial provider-${provider.id}`}>{initial}</span><div><h3>{name}</h3><small>{connected ? `Key ${status.keyHint} · ${status.models.filter(m => !m.hidden).length} models` : `${name} API key`}</small></div><span className={`connection-status ${state[1]}`}>{state[0]}</span></header>
     <form className="provider-form" onSubmit={e => { e.preventDefault(); if (key.trim()) connect(key.trim()); }}>
       <label>{connected ? 'Replace API key' : 'API key'}<div className="key-input"><Icon name="connectors-imgIconKey" size={16} themed={false}/><input aria-label={`${name} API key`} type={visible ? 'text' : 'password'} autoComplete="off" spellCheck={false} placeholder={connected ? 'Paste a new key to replace it' : 'Paste your API key'} value={key} onChange={e => setKey(e.target.value)}/><button type="button" className="text-button" onClick={() => setVisible(v => !v)} aria-label={`${visible ? 'Hide' : 'Show'} ${name} key`}><Icon name="connectors-imgIconEye" size={16} themed={false}/></button></div></label>
-      {status?.error && !message && <p className="form-error" role="alert">{status.error}</p>}
+      {(status?.error || status?.blocked) && !message && <p className={status.error ? 'form-error' : 'form-error form-warning'} role="alert">{status.error || status.blocked.message}</p>}
       {message && <p className={message.kind === 'error' ? 'form-error' : 'form-success'} role={message.kind === 'error' ? 'alert' : 'status'}>{message.text}</p>}
       <p className="caption muted">Encrypted and saved in MongoDB on this computer. ObairGo never shows the key again.</p>
       <footer><a href={keysUrl} target="_blank" rel="noopener noreferrer">Get an API key <Icon name="connectors-imgIconExternal" size={12} themed={false}/></a><div className="provider-actions">{connected && <button type="button" className="text-button" onClick={() => setRemoving(true)}>Remove key</button>}{key.trim() || !connected ? <Button type="submit" variant="primary" disabled={busy || !key.trim() || !status}>{busy ? 'Testing…' : 'Save and test'}</Button> : <Button type="button" onClick={() => connect()} disabled={busy}>{busy ? 'Testing…' : 'Test connection'}</Button>}</div></footer>
@@ -70,57 +71,106 @@ export function ProviderCards({ ai: shared }) {
   </div>;
 }
 
-function priceText(choice, ai) {
-  const price = priceFor(choice.provider, choice.model, ai.prices[choice.provider]);
-  if (price) return `${formatUsd(price.input)} input · ${formatUsd(price.output)} output per million tokens`;
-  return choice.provider === 'anthropic' ? 'Price not in ObairGo’s list yet. Usage shows tokens only.' : 'No price entered. Usage shows tokens only.';
+const rate = price => `${formatRate(price.input)} / ${formatRate(price.output)}`;
+const modelLabel = m => `${m.name} — ${m.price ? rate(m.price) : 'price unknown'}`;
+const priceWords = price => price ? `${formatRate(price.input)} input · ${formatRate(price.output)} output per million tokens` : 'price unknown';
+const dateText = value => value ? new Date(value).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+// Cheapest first; models without a price at the end.
+const byPrice = (a, b) => (a.price ? 0 : 1) - (b.price ? 0 : 1) || (a.price && b.price ? a.price.input + a.price.output - b.price.input - b.price.output : 0) || a.name.localeCompare(b.name);
+
+// What each account problem means for the user (D56).
+const blockedTitle = { billing: name => `${name} has no API credit`, permission: name => `This ${name} key is missing a permission`, auth: name => `${name} rejected the saved key` };
+
+function AiProblems({ ai }) {
+  const connected = ai.providers.filter(p => p.connected);
+  const working = connected.filter(p => !p.blocked);
+  return connected.filter(p => p.blocked).map(p => {
+    const name = providers[p.id].name;
+    const others = working.map(o => providers[o.id].name).join(' and ');
+    const title = (blockedTitle[p.blocked.code] || (n => `${n} cannot be used right now`))(name);
+    const body = others ? `Automatic uses ${others} until this is fixed. ObairGo checks again tomorrow, or when you test the key.` : p.blocked.message;
+    const link = p.blocked.code === 'billing' ? providers[p.id].billingUrl : providers[p.id].keysUrl;
+    return <div className={`notice ${others ? 'notice-warning' : 'notice-danger'}`} key={p.id} role="status"><div><strong>{title}</strong><p>{body}</p><a className="notice-link" href={link} target="_blank" rel="noopener noreferrer">{p.blocked.code === 'billing' ? `${name} billing` : `${name} API keys`} <Icon name="connectors-imgIconExternal" size={12} themed={false}/></a></div></div>;
+  });
 }
 
-function OpenAiPrice({ model, ai, onStatus }) {
-  const saved = ai.prices.openai?.[model];
-  const [input, setInput] = useState(saved?.input ?? '');
-  const [output, setOutput] = useState(saved?.output ?? '');
-  const [error, setError] = useState('');
-  useEffect(() => { setInput(saved?.input ?? ''); setOutput(saved?.output ?? ''); }, [model, saved?.input, saved?.output]);
-  async function save(e) {
-    e.preventDefault();
-    try { onStatus(await api('/api/ai', { method: 'PATCH', body: { price: { model, input: Number(input), output: Number(output) } } })); setError(''); }
+function PriceEditor({ ai, setAi }) {
+  const models = ai.providers.filter(p => p.connected).flatMap(p => p.models.filter(m => !m.hidden).map(m => ({ ...m, provider: p.id })).sort(byPrice));
+  const [value, setValue] = useState(() => { const unknown = models.find(m => !m.price) || models[0]; return unknown ? `${unknown.provider}:${unknown.id}` : ''; });
+  const split = value.indexOf(':');
+  const model = models.find(m => m.provider === value.slice(0, split) && m.id === value.slice(split + 1));
+  const own = model?.priceSource === 'yours';
+  const [input, setInput] = useState(''); const [output, setOutput] = useState(''); const [error, setError] = useState(''); const [saved, setSaved] = useState('');
+  useEffect(() => { setInput(own ? model.price.input : ''); setOutput(own ? model.price.output : ''); setSaved(''); }, [value, own, model?.price?.input, model?.price?.output]);
+  if (!models.length) return null;
+  async function send(price) {
+    try { setAi(await api('/api/ai', { method: 'PATCH', body: { price: { provider: model.provider, model: model.id, ...price } } })); setError(''); setSaved(price.input === null ? 'List price restored.' : 'Price saved.'); }
     catch (err) { setError(err.message); }
   }
-  return <form className="price-form" onSubmit={save}>
-    <label>Input, $ per million tokens<input type="number" min="0" step="any" inputMode="decimal" required value={input} onChange={e => setInput(e.target.value)}/></label>
-    <label>Output, $ per million tokens<input type="number" min="0" step="any" inputMode="decimal" required value={output} onChange={e => setOutput(e.target.value)}/></label>
-    <Button type="submit">Save price</Button>
+  return <form className="price-editor" onSubmit={e => { e.preventDefault(); send({ input: Number(input), output: Number(output) }); }}>
+    <label>Model<select value={value} onChange={e => setValue(e.target.value)}>{ai.providers.filter(p => p.connected).map(p => <optgroup key={p.id} label={providers[p.id].name}>{models.filter(m => m.provider === p.id).map(m => <option key={m.id} value={`${p.id}:${m.id}`}>{modelLabel(m)}</option>)}</optgroup>)}</select></label>
+    <div className="price-inputs">
+      <label>Input, $ per million tokens<input type="number" min="0" max="1000" step="any" inputMode="decimal" required value={input} placeholder={model?.price ? String(model.price.input) : ''} onChange={e => setInput(e.target.value)}/></label>
+      <label>Output, $ per million tokens<input type="number" min="0" max="1000" step="any" inputMode="decimal" required value={output} placeholder={model?.price ? String(model.price.output) : ''} onChange={e => setOutput(e.target.value)}/></label>
+    </div>
+    <div className="inline-actions"><Button type="submit">Save price</Button>{own && <button type="button" className="text-button" onClick={() => send({ input: null })}>Use list price</button>}</div>
     {error && <p className="form-error" role="alert">{error}</p>}
+    {saved && <p className="form-success" role="status">{saved}</p>}
+    <p className="caption muted">Your price is used for estimates and for Automatic. {own ? 'This model uses your price.' : model?.price ? `List price: ${rate(model.price)}.` : 'List price: unknown.'}</p>
   </form>;
 }
 
 function TaskModels({ ai, setAi }) {
+  const [showAll, setShowAll] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [pricing, setPricing] = useState(false);
   const [error, setError] = useState('');
   if (!ai) return null;
   const connected = ai.providers.filter(p => p.connected && p.models.length);
-  async function choose(task, value) {
-    const split = value.indexOf(':');
-    try { setAi(await api('/api/ai', { method: 'PATCH', body: { taskModels: { [task]: { provider: value.slice(0, split), model: value.slice(split + 1) } } } })); setError(''); }
+  async function patch(body, task = '') {
+    setBusy(task);
+    try { setAi(await api('/api/ai', { method: 'PATCH', body })); setError(''); }
     catch (err) { setError(err.message); }
+    finally { setBusy(''); }
   }
-  return <Card title="Models for each task" subtitle="Reading uses a fast, low-cost model. Writing uses the strongest model. You can change either.">
+  function choose(task, value) {
+    if (value === 'auto') return patch({ taskModels: { [task]: 'auto' } }, task);
+    const split = value.indexOf(':');
+    return patch({ taskModels: { [task]: { provider: value.slice(0, split), model: value.slice(split + 1) } } }, task);
+  }
+  const showAllBox = connected.length ? <label className="check-row"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)}/>Show all models</label> : null;
+  return <Card title="Models for each task" subtitle="Automatic uses the cheapest model that does each task well. You can pick any model yourself." action={showAllBox}>
+    {aiTasks.map(task => { const notice = ai.tasks[task.id]?.notice; return notice ? <Notice key={task.id} title={`${task.short} now uses ${notice.to.name}`} action={<button type="button" className="text-button" onClick={() => patch({ dismissNotice: task.id })}>Dismiss</button>}>It costs less than {notice.from.name} for the same work and passed a test request. To keep {notice.from.name}, choose it below.</Notice> : null; })}
+    <AiProblems ai={ai}/>
     <div className="task-models">{aiTasks.map(task => {
-      const choice = ai.taskModels[task.id];
+      const status = ai.tasks[task.id];
+      const choice = status?.choice;
+      const manual = status?.mode === 'manual';
+      const value = manual && choice ? `${choice.provider}:${choice.model}` : 'auto';
       return <div className="task-model-row" key={task.id}>
         <div className="task-model-copy"><strong>{task.label}</strong><small>{task.description}</small></div>
-        <label>Model for {task.label.toLowerCase()}
-          <select value={choice ? `${choice.provider}:${choice.model}` : ''} disabled={!connected.length} onChange={e => choose(task.id, e.target.value)}>
-            {!choice && <option value="">{connected.length ? 'Choose a model' : 'Connect a provider first'}</option>}
-            {connected.map(p => <optgroup key={p.id} label={providers[p.id].name}>{p.models.map(m => <option key={m.id} value={`${p.id}:${m.id}`}>{m.name}{defaultModels[p.id]?.[task.id] === m.id ? ' (recommended)' : ''}</option>)}</optgroup>)}
-          </select>
-        </label>
-        {choice && <p className="caption muted">{priceText(choice, ai)}</p>}
-        {choice?.provider === 'openai' && <OpenAiPrice model={choice.model} ai={ai} onStatus={setAi}/>}
+        <div className="task-model-field">
+          <label>Model for {task.label.toLowerCase()}
+            <select value={connected.length ? value : ''} disabled={!connected.length || busy === task.id} onChange={e => choose(task.id, e.target.value)}>
+              {!connected.length && <option value="">Connect a provider first</option>}
+              {connected.length > 0 && <option value="auto">Automatic (cheapest){status?.automatic ? ` — now ${status.automatic.name}` : ''}</option>}
+              {connected.map(p => <optgroup key={p.id} label={p.blocked ? `${providers[p.id].name} (${p.blocked.code === 'billing' ? 'no API credit' : 'needs attention'})` : providers[p.id].name}>{p.models.filter(m => showAll || !m.hidden || (manual && choice?.provider === p.id && choice.model === m.id)).sort(byPrice).map(m => <option key={m.id} value={`${p.id}:${m.id}`}>{modelLabel(m)}</option>)}</optgroup>)}
+            </select>
+          </label>
+          {busy === task.id
+            ? <p className="task-model-meta caption muted"><span className="spinner" aria-hidden="true"/>{value === 'auto' ? 'Testing the cheapest model with a tiny request…' : 'Saving…'}</p>
+            : choice
+              ? <p className="task-model-meta caption muted"><span className={`connection-status ${manual ? '' : 'status-ok'}`}>{manual ? 'Chosen by you' : 'Automatic'}</span><span>{providers[choice.provider].name} · {priceWords(choice.price)}{!manual && task.id === 'parse' ? ' · reads PDFs, returns JSON' : ''}{!manual && choice.testedAt ? ` · tested ${dateText(choice.testedAt)}` : ''}</span>{manual && <button type="button" className="text-button" onClick={() => choose(task.id, 'auto')}>Use Automatic</button>}</p>
+              : connected.length > 0 && status?.problem ? <p className="form-error" role="alert">{status.problem}</p> : null}
+        </div>
       </div>;
     })}</div>
     {error && <p className="form-error" role="alert">{error}</p>}
-    <p className="caption muted">Anthropic prices are built in (checked {pricesChecked}). OpenAI does not publish prices through its API, so enter the price from OpenAI’s pricing page.</p>
+    <div className="task-models-footer">
+      <p className="caption muted">Prices are built in and updated once a day from LiteLLM’s public price list (last checked {dateText(`${ai.priceList.checked}T12:00:00`)}). The list can be wrong, so you can set your own price for any model. Automatic never picks a model without a price.</p>
+      {connected.length > 0 && <button type="button" className="text-button" aria-expanded={pricing} onClick={() => setPricing(v => !v)}>{pricing ? 'Close price editor' : 'Set a price for a model'}</button>}
+      {pricing && <PriceEditor ai={ai} setAi={setAi}/>}
+    </div>
   </Card>;
 }
 

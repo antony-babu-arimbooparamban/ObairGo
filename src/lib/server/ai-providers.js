@@ -2,7 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { providers } from '../ai-catalog.js';
 
-// One adapter per provider (D18). Each lists the models a key can use (D39) and runs one request.
+// One adapter per provider (D18). Each lists the models a key can use (D39), runs one request, and sends a
+// tiny test request before Automatic uses a model (D60).
 // Adding a provider means adding an adapter here and an entry in ai-catalog.js.
 
 export class ProviderError extends Error {
@@ -55,7 +56,11 @@ export const anthropicAdapter = {
       const models = [];
       for await (const model of client.models.list()) {
         const caps = model.capabilities;
-        models.push({ id: model.id, name: model.display_name || model.id, effort: caps?.effort?.supported === true, pdf: caps ? caps.pdf_input?.supported === true : null, json: caps ? caps.structured_outputs?.supported === true : null });
+        models.push({
+          id: model.id, name: model.display_name || model.id, created: Date.parse(model.created_at) || 0,
+          maxOutput: Number.isInteger(model.max_tokens) ? model.max_tokens : null,
+          effort: caps?.effort?.supported === true, pdf: caps ? caps.pdf_input?.supported === true : null, json: caps ? caps.structured_outputs?.supported === true : null,
+        });
       }
       return models;
     } catch (err) { throw friendlyError(Anthropic, 'anthropic', err); }
@@ -64,6 +69,14 @@ export const anthropicAdapter = {
     const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 20_000 });
     try { return (await client.messages.countTokens({ model, system, messages: [{ role: 'user', content: prompt }] })).input_tokens; }
     catch (err) { throw friendlyError(Anthropic, 'anthropic', err); }
+  },
+  // A few tokens to check the key, the credit and the model before Automatic uses it (D60).
+  async test(apiKey, { model }) {
+    const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 30_000 });
+    try {
+      const message = await client.messages.create({ model, max_tokens: 8, messages: [{ role: 'user', content: 'Reply with OK.' }] });
+      return { model: message.model, usage: { inputTokens: message.usage?.input_tokens || 0, outputTokens: message.usage?.output_tokens || 0, cacheWriteTokens: 0, cacheReadTokens: 0 } };
+    } catch (err) { throw friendlyError(Anthropic, 'anthropic', err); }
   },
   // `file` is a PDF ({ name, data: base64 }) read by the model itself (D48); `schema` asks for JSON in that shape.
   async generate(apiKey, { model, system, prompt, maxTokens, effort, file, schema }) {
@@ -89,32 +102,40 @@ export const anthropicAdapter = {
   },
 };
 
-// Model families that cannot write text (embeddings, speech, images, moderation) are left out of the list.
-const nonTextModel = /(embedding|tts|whisper|dall-e|moderation|transcribe|audio|realtime|image|sora)/i;
+const usageOf = usage => ({ inputTokens: (usage?.input_tokens || 0) - (usage?.input_tokens_details?.cached_tokens || 0), outputTokens: usage?.output_tokens || 0, cacheWriteTokens: 0, cacheReadTokens: usage?.input_tokens_details?.cached_tokens || 0 });
 
 export const openaiAdapter = {
   async listModels(apiKey) {
     const client = new OpenAI({ apiKey, maxRetries: 1, timeout: 20_000 });
     try {
       const models = [];
-      // OpenAI does not say which models read PDFs or follow a JSON schema; null means "try, then fall back".
-      for await (const model of client.models.list()) if (!nonTextModel.test(model.id)) models.push({ id: model.id, name: model.id, effort: false, pdf: null, json: null });
+      // OpenAI lists every model, including speech and image ones; models.js decides what the list shows (D57).
+      // What a model can read and return comes from the public price list (D54); null means "try, then fall back".
+      for await (const model of client.models.list()) models.push({ id: model.id, name: model.id, created: (Number(model.created) || 0) * 1000, effort: false, pdf: null, json: null });
       return models.sort((a, b) => a.id.localeCompare(b.id));
+    } catch (err) { throw friendlyError(OpenAI, 'openai', err); }
+  },
+  // 16 output tokens is the smallest request the Responses API takes (D60).
+  async test(apiKey, { model, reasoning }) {
+    const client = new OpenAI({ apiKey, maxRetries: 1, timeout: 30_000 });
+    try {
+      const response = await client.responses.create({ model, input: 'Reply with OK.', max_output_tokens: 16, ...(reasoning ? { reasoning: { effort: 'low' } } : {}) });
+      return { model: response.model || model, usage: usageOf(response.usage) };
     } catch (err) { throw friendlyError(OpenAI, 'openai', err); }
   },
   // OpenAI has no token counting endpoint; about four characters per token is a usual estimate.
   async countTokens(_apiKey, { system, prompt }) { return Math.ceil(((system || '').length + prompt.length) / 4); },
-  async generate(apiKey, { model, system, prompt, maxTokens, file, schema }) {
+  // `effort` is sent as reasoning effort to models that reason (from the public list), like Anthropic's effort.
+  async generate(apiKey, { model, system, prompt, maxTokens, effort, file, schema }) {
     const client = new OpenAI({ apiKey, maxRetries: 2 });
     const input = file ? [{ role: 'user', content: [{ type: 'input_file', filename: file.name, file_data: `data:application/pdf;base64,${file.data}` }, { type: 'input_text', text: prompt }] }] : prompt;
     try {
-      const response = await client.responses.create({ model, instructions: system, input, max_output_tokens: maxTokens, ...(schema ? { text: { format: { type: 'json_schema', name: 'result', schema, strict: true } } } : {}) });
-      const usage = response.usage || {};
+      const response = await client.responses.create({ model, instructions: system, input, max_output_tokens: maxTokens, ...(effort ? { reasoning: { effort } } : {}), ...(schema ? { text: { format: { type: 'json_schema', name: 'result', schema, strict: true } } } : {}) });
       return {
         text: response.output_text || '',
         model: response.model || model,
         truncated: response.status === 'incomplete',
-        usage: { inputTokens: (usage.input_tokens || 0) - (usage.input_tokens_details?.cached_tokens || 0), outputTokens: usage.output_tokens || 0, cacheWriteTokens: 0, cacheReadTokens: usage.input_tokens_details?.cached_tokens || 0 },
+        usage: usageOf(response.usage),
       };
     } catch (err) { throw friendlyError(OpenAI, 'openai', err); }
   },

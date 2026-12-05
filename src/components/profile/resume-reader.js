@@ -68,10 +68,13 @@ export function resumeMeta(resume) {
 }
 
 // "Reading uses Claude Haiku 5.5 and costs about $0.002." Shown before a file is chosen (D46).
-export function CostNote({ reading, connectHref = '/connectors', className = '' }) {
+// `problem` is set when a provider is connected but cannot be used (no credit, missing permission).
+export function CostNote({ reading, problem = null, connectHref = '/connectors', className = '' }) {
   return <p className={`cost-note ${className}`}><Icon name="imgIconSparkles2" size={14}/>{reading
     ? <span>Reading uses {reading.name}{reading.costUsd !== null ? ` and costs about ${formatEstimate(reading.costUsd)}` : ''}. You can change the model in Connectors.</span>
-    : <span>Connect an AI provider to read your resume automatically. You can still upload it and enter your details by hand. <Link href={connectHref}>Connect AI</Link></span>}</p>;
+    : problem
+      ? <span>{problem} You can still upload your resume and enter your details by hand. <Link href="/connectors">Open Connectors</Link></span>
+      : <span>Connect an AI provider to read your resume automatically. You can still upload it and enter your details by hand. <Link href={connectHref}>Connect AI</Link></span>}</p>;
 }
 
 export function countSources(profile) {

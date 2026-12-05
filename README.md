@@ -40,11 +40,11 @@ On the first start ObairGo creates `.env.local` with `OBAIRGO_SECRET_KEY`, the k
 
 Implemented pages: Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. Navigation, manual job entry, search and filters, stage tracking, profile editing, document versions, TXT/JSON downloads, browser PDF printing and preferences work and are saved in MongoDB. A new workspace starts empty and opens onboarding; nothing is pre-filled. Data from an earlier browser-only version moves into the database once, automatically.
 
-Connectors: paste an OpenAI or Anthropic API key; ObairGo tests it by listing your models and saves it encrypted only if it works. Choose a model for reading (default Claude Haiku 5.5, the cheapest good option) and for writing (default Claude Opus 5.5). **Usage and limits** shows this month's estimated spend and lets you set a monthly limit that warns at 80%. API usage is billed by the provider and is separate from ChatGPT or Claude free, Plus and Pro plans.
+Connectors: paste an OpenAI or Anthropic API key; ObairGo tests it by listing your models and saves it encrypted only if it works. Every text model your key can use is listed with its price. Each task (reading, writing) uses **Automatic (cheapest)** unless you pick a model: reading takes the cheapest model that reads PDFs and returns JSON, writing the cheapest good-quality model. A new choice is tested with a tiny request first; if one provider has no credit, Automatic uses the other. Model lists and prices are checked once a day, and you are told when a cheaper model takes over. Prices come from Anthropic's price list and LiteLLM's public price list (MIT licence); you can set your own price for any model. **Usage and limits** shows this month's estimated spend and lets you set a monthly limit that warns at 80%. API usage is billed by the provider and is separate from ChatGPT or Claude free, Plus and Pro plans.
 
 Resume: upload a PDF or DOCX (up to 10 MB). Your reading model reads the whole file (PDF pages are sent as they are, so layout and scanned pages are read too) and fills a structured profile: contact details, experience, education, projects, certifications, skills, languages and job preferences. Every value shows where it came from. The AI may only suggest a headline, a summary and skill groups, marked "AI suggestion"; it never invents employers, titles, dates, degrees or numbers. The usual cost is shown before you upload, and the same file is never paid for twice. Uploading a new resume later shows what changed per section, and your own edits stay unless you choose the new version. Without a connected AI the file is still kept and you enter your details by hand. Current and expected CTC are stored for application forms but never appear in a generated resume; date of birth, gender, marital status and photos are not stored.
 
-**Production build, 44 unit tests and the browser check (`npm run test:browser`) pass.** Job matching, AI generation and live board search are next. Exports contain your profile and application text.
+**Production build, 52 unit tests and the browser check (`npm run test:browser`) pass.** Job matching, AI generation and live board search are next. Exports contain your profile and application text.
 
 All 321 original Figma SVGs are present. Typography uses Inter throughout, in the app and in the Figma file; app page titles are 28 px. The Inter variable font and its OFL license are included locally. `npm run test:browser` starts its own server with a temporary database and removes it afterwards. See [implementation status and checks](docs/IMPLEMENTATION.md).
 
@@ -75,7 +75,7 @@ Job hunting means rewriting the same resume over and over, guessing which keywor
 ### Phase 1: AI profile
 - [x] Local MongoDB storage, with a one-time move of earlier browser data
 - [x] Connect ChatGPT and/or Claude with your own API key: tested, stored encrypted, models listed live
-- [x] Choose a model per task; see estimated usage and set a monthly limit
+- [x] Every OpenAI and Anthropic text model, "Automatic (cheapest)" per task or your own choice; see estimated usage and set a monthly limit
 - [x] Upload a resume (PDF/DOCX) and parse it into a structured profile with your reading model
 - [x] Clear "from resume / AI suggestion / needs you" labels; AI suggests only headline, summary and skill groups
 - [x] Compare a new resume with your profile section by section; rewrite the summary with AI
@@ -122,3 +122,5 @@ ObairGo is being implemented one module at a time from its Figma design. Ideas, 
 ## License
 
 Apache License 2.0. The license file will be added before the first public release.
+
+Model prices and model facts come in part from [LiteLLM](https://github.com/BerriAI/litellm)'s public price list (MIT licence).

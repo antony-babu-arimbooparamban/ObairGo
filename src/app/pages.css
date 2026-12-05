@@ -519,17 +519,33 @@
 /* Backend connections (D35–D41) */
 .connection-status.status-ok { background:var(--brand-soft); color:var(--brand-strong); }
 .connection-status.status-error { background:var(--danger-soft); color:var(--danger); }
+.connection-status.status-warn { background:var(--amber-soft); color:var(--amber); }
+.notice-warning { background:var(--amber-soft); }
+.notice-danger { background:var(--danger-soft); }
+.form-error.form-warning { color:var(--amber); background:var(--amber-soft); }
+.notice .notice-link { display:inline-flex; align-items:center; gap:6px; margin-top:8px; font-size:13px; font-weight:500; color:var(--brand-strong); }
 .form-success { color:var(--brand-strong); font-size:13px; }
 .provider-form { display:flex; flex-direction:column; gap:16px; flex:1; }
 .provider-form > label { display:grid; gap:8px; font-size:13px; font-weight:400; }
 .provider-actions { display:flex; align-items:center; gap:12px; }
-.task-models { display:grid; gap:16px; }
-.task-model-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:8px 24px; align-items:center; padding:16px; border-radius:12px; background:var(--subtle); }
-.task-model-row > label { display:grid; gap:8px; font-size:13px; font-weight:400; }
-.task-model-row > .caption, .task-model-row > .price-form { grid-column:2; }
+.panel > .notice { margin-bottom:16px; }
+.check-row { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--secondary); white-space:nowrap; cursor:pointer; }
+.check-row input { width:16px; height:16px; margin:0; accent-color:var(--brand); }
+.task-models { display:grid; }
+.task-model-row { display:grid; grid-template-columns:280px minmax(0,1fr); gap:8px 24px; align-items:start; padding:16px 0; border-top:1px solid var(--border); }
+.task-model-field { display:grid; gap:8px; min-width:0; }
+.task-model-field > label { display:grid; gap:8px; font-size:13px; font-weight:500; }
+.task-model-meta { display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; }
+.task-model-meta > span:nth-child(2) { flex:1; min-width:0; }
+.task-model-meta .text-button { padding:2px 4px; font-weight:500; color:var(--brand-strong); }
 .task-model-copy { display:grid; gap:4px; }
-.task-models + .caption, .task-models + .form-error, .usage-table + .caption { margin-top:12px; }
-.task-model-copy small { color:var(--secondary); font-size:12px; }
+.task-models + .form-error, .usage-table + .caption { margin-top:12px; }
+.task-model-copy small { color:var(--secondary); font-size:13px; }
+.task-models-footer { display:grid; justify-items:start; gap:8px; padding-top:16px; border-top:1px solid var(--border); }
+.task-models-footer > .text-button { padding:2px 0; font-weight:500; color:var(--brand-strong); }
+.price-editor { display:grid; gap:12px; width:100%; max-width:640px; padding:16px; border:1px solid var(--border); border-radius:12px; }
+.price-editor label { display:grid; gap:8px; font-size:13px; font-weight:500; }
+.price-inputs { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; }
 .price-form, .limit-form { display:flex; align-items:flex-end; flex-wrap:wrap; gap:12px; }
 .price-form label, .limit-form label { display:grid; gap:8px; font-size:13px; font-weight:400; flex:1; min-width:160px; }
 .price-form .form-error { flex-basis:100%; }
@@ -555,7 +571,8 @@
 .database-commands dd { margin:0; }
 @media (max-width:767px) {
   .task-model-row { grid-template-columns:1fr; }
-  .task-model-row > .caption, .task-model-row > .price-form { grid-column:1; }
+  .price-inputs { grid-template-columns:1fr; }
+  .panel-heading .check-row { white-space:normal; }
   .usage-summary { grid-template-columns:1fr; }
   .usage-table th, .usage-table td { padding:8px 4px; }
   .provider-card footer { flex-wrap:wrap; }

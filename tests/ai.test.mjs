@@ -33,8 +33,9 @@ test('a key is saved encrypted only after it works, and is never returned', asyn
   const status = await aiStatus(db);
   assert.ok(!JSON.stringify(status).includes(goodKey));
   assert.equal(status.providers[0].keyHint, '••••abcd');
-  assert.deepEqual(status.taskModels.parse, { provider: 'anthropic', model: 'claude-haiku-5-5', source: 'default' });
-  assert.deepEqual(status.taskModels.write, { provider: 'anthropic', model: 'claude-opus-5-5', source: 'default' });
+  // Automatic: the cheapest model that reads PDFs and returns JSON; for writing, the cheapest of the good tier.
+  assert.deepEqual([status.tasks.parse.mode, status.tasks.parse.choice.model], ['auto', 'claude-haiku-5-5']);
+  assert.deepEqual([status.tasks.write.mode, status.tasks.write.choice.model], ['auto', 'claude-opus-5-5']);
   assert.deepEqual(await connectProvider(db, 'anthropic', undefined, { adapters: fake }), { ok: true, models: 3 });
 });
 test('each task uses its own model; effort is sent only where the model supports it', async t => {
@@ -42,11 +43,13 @@ test('each task uses its own model; effort is sent only where the model supports
   const { db } = handle;
   await assert.rejects(updateAiChoices(db, { taskModels: { parse: { provider: 'openai', model: 'gpt-x' } } }), /connected provider/);
   await updateAiChoices(db, { taskModels: { parse: { provider: 'anthropic', model: 'claude-haiku-4-5' } } });
+  assert.equal((await aiStatus(db)).tasks.parse.mode, 'manual');
   await runAiTask(db, { task: 'parse', prompt: 'Read this resume' }, { adapters: fake });
   await runAiTask(db, { task: 'write', prompt: 'Write a cover letter' }, { adapters: fake });
   assert.deepEqual(calls.map(c => [c.model, c.effort, c.key === goodKey]), [['claude-haiku-4-5', undefined, true], ['claude-opus-5-5', 'high', true]]);
   await updateAiChoices(db, { taskModels: { parse: null } });
-  assert.equal((await aiStatus(db)).taskModels.parse.model, 'claude-haiku-5-5');
+  const status = await aiStatus(db);
+  assert.deepEqual([status.tasks.parse.mode, status.tasks.parse.choice.model], ['auto', 'claude-haiku-5-5']);
 });
 test('usage is recorded per task with an estimated cost; the limit warns but never blocks', async t => {
   if (!handle) return t.skip('MongoDB is not running');
@@ -74,7 +77,7 @@ test('removing a key disconnects the provider and its task choices', async t => 
   await updateAiChoices(db, { taskModels: { write: { provider: 'anthropic', model: 'claude-haiku-5-5' } } });
   await disconnectProvider(db, 'anthropic');
   const status = await aiStatus(db);
-  assert.deepEqual([status.providers[0].connected, status.taskModels.write], [false, null]);
+  assert.deepEqual([status.providers[0].connected, status.tasks.write.choice], [false, null]);
   await assert.rejects(runAiTask(db, { task: 'write', prompt: 'x' }, { adapters: fake }), /Connect an AI provider/);
 });
 
