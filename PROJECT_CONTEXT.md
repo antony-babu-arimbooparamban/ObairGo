@@ -13,7 +13,7 @@
 | | |
 | --- | --- |
 | **Stage** | Frontend done; backend foundation done; **resume upload and AI parsing done** (2026-12-04): PDF/DOCX into GridFS, the reading model fills a structured profile, AI suggestions only for headline/summary/skill groups, per-section compare on re-upload, summary rewrite. **All OpenAI and Anthropic models with "Automatic (cheapest)" per task done** (2026-12-05, D53–D62). Design ~95%, frontend UI ~93%, backend ~55% (not yet: job match, generation, Apify); whole product roughly 62%. |
-| **Working on** | D53 (all models, cheapest automatic) finished and committed. Waiting for the owner to add API credit and try a real resume. |
+| **Working on** | Jobs (D25–D28): round 6 questions Q56–Q65 asked (§10), waiting for the owner's answers before Figma and code. D53 is finished; the owner still needs to add API credit and try a real resume. |
 | **Next** | Job match and generation (D25–D28) → Apify (D29–D32) → before going public (D34) → MCP connector last (D52). |
 | **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, all work committed, not pushed anywhere; public only when the whole project is complete, D34). **Node.js 22** (`.nvmrc`; run `nvm use`). |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
@@ -441,6 +441,18 @@ The owner answered "all a".
 | # | Question |
 | --- | --- |
 | Q32 | Which extra job sites to add, from the Apify actor list Claude will research (D30). |
+| Q56 | Job link → details: (A ⭐) fetch the page from this computer; use the page's structured job data (schema.org JobPosting) when it has it (free), otherwise the reading model extracts the details from the page text (about $0.001); show the filled form for review before saving; when the site blocks the fetch (often LinkedIn, Naukri), paste the description. The Apify step of D25 comes with the Apify work. (B) the same without AI: structured data or paste. (C) build the Apify step now too. |
+| Q57 | When a job is analyzed: (A ⭐) "Save & analyze" analyzes at once, with the usual cost on the button (as for resume reading, D46); "Save job only" does not; saved jobs get an "Analyze" button. (B) a confirm dialog with the cost every time. (C) every new job is analyzed automatically. |
+| Q58 | How the match is found (D26 formula stays): (A ⭐) the AI lists the job's keywords with importance and other spellings ("JavaScript": JS, ES6); ObairGo itself checks the profile for them and shows where each was found. Same result every time, re-checking after a profile edit is free; a skill written in other words can be missed and the user can confirm it (Q60). (B) the AI decides which keywords the profile covers: handles wording better, costs each time, can vary between runs. |
+| Q59 | Which keywords count: (A ⭐) up to 25 (skills, tools, methods, certifications, domain words), weights High 3 / Medium 2 / Low 1; years of experience and degree shown as separate checks, not in the %; soft skills left out. (B) soft skills too. (C) years and degree inside the %. |
+| Q60 | "I have this" on a missing keyword: (A ⭐) counts for this job's match and may be used in this job's tailored resume; ObairGo then asks once whether to add it to the profile skills. (B) this job only. (C) added to the profile straight away. |
+| Q61 | Generating: (A ⭐) one "Generate documents" button makes the ATS resume, cover letter and email draft together with the writing model, total cost shown first; each can be regenerated alone; the tailored resume's match is then shown beside the profile match (same formula, free). (B) one document at a time. |
+| Q62 | Honesty rules for the tailored resume: (A ⭐) only real facts from the profile, reworded and reordered for the job; a missing keyword is used only if the profile shows it or the user confirmed it; never new employers, titles, dates, degrees or numbers; CTC never; one page up to about 5 years of experience, two pages at most. (B) the AI may also suggest new bullet points, marked "check this", that the user must accept. |
+| Q63 | Cover letter and email: (A ⭐) letter 250–350 words in 3–4 paragraphs with 2–3 real achievements that fit the job; email 80–150 words with a subject, mentioning the attached resume and letter; English; tone "Clear and professional" by default, changeable in the editor's Writing preferences. (B) shorter: letter up to 200 words, email up to 80. (C) pick a tone before each generation. |
+| Q64 | Editing the generated resume: (A ⭐) the current text editor (already designed): UPPERCASE lines are section headings, lines starting with "•" are bullets, export reads that; versions as now (latest 20). (B) a new section-by-section editor. |
+| Q65 | Export (D28): (A ⭐) DOCX and PDF made on this computer (no online service); A4; one single-column ATS template with a standard font (Arial in DOCX, a matching open font embedded in the PDF), plain headings, no tables, columns, icons or photo; file names like "Riya Example – Frontend Engineer – Northwind.pdf"; the cover letter exports the same way; the email opens in the mail app with recipient, subject and body, files attached by the user. (B) US Letter size. (C) Inter font to match ObairGo. |
+
+Defaults listed with round 6 (the owner may change them): Figma first for the new parts (link fetch states, analysis cost and states, generation progress, the resume template page); a recruiter email found in a post is shown for the user to confirm; target 85% editable per job (D27); the analysis is saved with the job and re-checked for free when the profile changes; job text goes only to the user's own AI provider.
 
 ---
 
@@ -464,7 +476,7 @@ Next.js App Router, JavaScript and CSS cover Home, Dashboard, Jobs, Applications
 As of 2026-12-05, after D53. The owner confirms the order.
 
 1. **Owner check:** add API credit (Anthropic or OpenAI), upload a real resume and report anything the reading got wrong. Look at Connectors → Models for each task: both tasks should say "Automatic".
-2. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation with the writing model, DOCX + PDF export (D28).
+2. **Jobs:** round 6 questions (Q56–Q65) first. Then link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation with the writing model, DOCX + PDF export (D28).
 3. **Apify:** research which job-board actors work (D30), let the owner pick (Q32), then search by API token (D29) in the candidate's city (D31), 25 results (D32). The Apify token gets the same encrypted storage as AI keys.
 4. **MCP connector (D52), last:** so Free, Plus and Pro chat-plan users can use ObairGo without an API key.
 5. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33), credit LiteLLM's MIT price list. Do not push or publish without explicit instruction.
