@@ -156,7 +156,21 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | # | Decision | Notes |
 | --- | --- | --- |
 | D52 | **An MCP connector for users without an API key, built last.** ChatGPT Plus/Pro and Claude Free/Pro plans do not include API access (only Claude Max, Ultra and Team include monthly API credits). So ObairGo will become an MCP connector that the Claude Desktop app or the ChatGPT app can use, letting the user's chat subscription do the AI work. **Build it after every other feature.** Check each app's plan limits for custom connectors and ask the owner's questions before building. | Chosen over copy-paste mode, free API tiers or local models, and API key only. Keeps the round 3 wish (Q7) that Free, Plus and Pro users can use ObairGo. |
-| D53 | **Support every OpenAI and Anthropic text model the key can use, and pick the cheapest suitable one automatically.** Details are being asked (round 5, Q48–Q55 in §10) before building. Owner chose to build D53 first (2026-12-05). | Owner request, 2026-12-05. |
+| D53 | **Support every OpenAI and Anthropic text model the key can use, and pick the cheapest suitable one automatically.** Details: D54–D61 (round 5). | Owner request, 2026-12-05. Built before Jobs, at the owner's choice. |
+
+**Round 5 answers (owner, 2026-12-05): all models, cheapest automatic.** The owner chose A for every question and accepted the listed defaults.
+
+| # | Decision | Notes |
+| --- | --- | --- |
+| D54 | **Prices for both providers are built in** and refreshed from a public open-source price list (LiteLLM's) when the computer is online. The user can override any price. | Q48 → A. The public list is someone else's and can be wrong; a user's price always wins. |
+| D55 | **"Cheapest" depends on the task.** Reading (resume, job posts, keywords): the cheapest model that can read PDFs and return JSON. Writing (resume, cover letter, email): the cheapest model of the good-quality tier (Sonnet, GPT mid-tier and up), because ATS resume quality matters. | Q49 → A. Replaces D38's fixed Haiku / Opus defaults with automatic choice. |
+| D56 | **With both providers connected, Automatic looks across both.** When one fails with no credit or a missing permission, it switches to the other provider. | Q50 → A. |
+| D57 | **The list shows every text model that works with ObairGo.** Audio, image, realtime, search, embedding, old completion-only and fine-tuned models are hidden; dated snapshots fold under the main name; "Show all models" shows everything. | Q51 → A. |
+| D58 | **Each task defaults to "Automatic (cheapest)".** A model the user picks by hand stays until they set the task back to Automatic. | Q52 → A. |
+| D59 | **Model lists and prices are checked once a day.** When a cheaper suitable model appears, Automatic switches to it and shows a short notice. | Q53 → A. |
+| D60 | **A model is tested before Automatic uses it:** one tiny request (under $0.0001). If it fails, the next cheapest is tried. | Q54 → A. |
+| D61 | **Figma first** for the Connectors "Models for each task" changes (Automatic option, price per model, notice), then code. | Q55 → A. |
+| D62 | **Defaults the owner accepted:** Automatic never picks a model without a known price ("price unknown" in the list); the dropdown shows each model's price; each model's output limit comes from the API so older models do not fail. | Listed with the round 5 questions. | Owner request, 2026-12-05. |
 
 ---
 
@@ -404,19 +418,26 @@ Asked to the owner as questions 1–8 before the backend; recorded here as Q33�
 | Q46 | New fields? | A: experience years, CTC, preferred locations (D49) |
 | Q47 | Summary rewrite now? | A: yes (D50) |
 
+### Answered (2026-12-05, round 5: all models, cheapest automatic)
+
+The owner answered "all a".
+
+| # | Question | Answer |
+| --- | --- | --- |
+| Q48 | Where do prices come from? | A: built in, refreshed from a public price list, user can override (D54) |
+| Q49 | What does "cheapest" mean per task? | A: reading = cheapest that reads PDFs and returns JSON; writing = cheapest good-quality model (D55) |
+| Q50 | Both providers connected? | A: cheapest across both, switch provider on no credit or missing permission (D56) |
+| Q51 | Which models are listed? | A: working text models, snapshots folded, "Show all models" (D57) |
+| Q52 | Automatic or manual? | A: "Automatic (cheapest)" by default, manual choice kept (D58) |
+| Q53 | A cheaper model appears? | A: switch automatically and show a notice (D59) |
+| Q54 | Check a model before use? | A: tiny test request, next cheapest on failure (D60) |
+| Q55 | Figma first? | A: yes (D61) |
+
 ### Still open
 
 | # | Question |
 | --- | --- |
 | Q32 | Which extra job sites to add, from the Apify actor list Claude will research (D30). |
-| Q48 | D53 prices: (A ⭐) built-in prices for both providers, refreshed from a public open-source price list (e.g. LiteLLM's) when online, user can override; (B) built-in only, updated with each ObairGo release; (C) OpenAI prices typed by the user, as now. |
-| Q49 | What "cheapest" means per task: (A ⭐) reading = cheapest model that reads PDFs and returns JSON, writing = cheapest of the good-quality tier; (B) cheapest for both; (C) reading cheapest, writing strongest (D38 as now). |
-| Q50 | Both providers connected: (A ⭐) pick the cheapest across both, and switch to the other provider when one fails with no credit or a missing permission; (B) user picks a provider, cheapest inside it. |
-| Q51 | Which models to list: (A ⭐) every text model that works with ObairGo, dated snapshots folded under the main name, "Show all models" option; (B) everything the key can see. |
-| Q52 | Automatic or manual: (A ⭐) "Automatic (cheapest)" by default per task, manual choice kept until set back; (B) automatic only; (C) manual only, cheapest marked "recommended". |
-| Q53 | A cheaper model appears (lists and prices checked once a day): (A ⭐) Automatic switches and shows a short notice; (B) ask before switching. |
-| Q54 | Check a model works before using it: (A ⭐) a tiny test request (under $0.0001) when Automatic picks a model, next cheapest on failure; (B) no test, switch only when real work fails. |
-| Q55 | Figma first: (A ⭐) design the "Models for each task" changes in Figma, then code; (B) code directly, update Figma after. |
 
 ---
 
