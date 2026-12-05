@@ -11,6 +11,7 @@ import { claudeMessage, claudeTools } from '../src/lib/claude-connector.js';
 import { buildExtension } from '../src/lib/server/mcp-extension.js';
 import { createObairgoServer } from '../src/lib/server/mcp-server.js';
 import { readMcpStatus, recordMcpStart } from '../src/lib/server/mcp-status.js';
+import { hideContacts, resumeView } from '../src/lib/server/resume.js';
 import { applySync, loadWorkspace, workspaceRevision } from '../src/lib/server/store.js';
 import { emptyWorkspace, workspaceDiff } from '../src/lib/workspace.js';
 
@@ -58,7 +59,7 @@ test('Claude sees every tool, marked read-only or not, and the two prompts', asy
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map(x => x.name).sort(), claudeTools.map(x => x.name).sort());
   const readOnly = Object.fromEntries(tools.map(x => [x.name, x.annotations?.readOnlyHint === true]));
-  assert.deepEqual(Object.keys(readOnly).filter(n => readOnly[n]).sort(), ['get_analysis_brief', 'get_job', 'get_profile', 'get_writing_brief', 'list_jobs', 'read_job_link']);
+  assert.deepEqual(Object.keys(readOnly).filter(n => readOnly[n]).sort(), ['get_analysis_brief', 'get_job', 'get_profile', 'get_writing_brief', 'list_jobs', 'read_job_link', 'read_resume']);
   const { prompts } = await client.listPrompts();
   assert.deepEqual(prompts.map(p => p.name).sort(), ['analyze_job', 'write_application']);
   const prompt = await client.getPrompt({ name: 'analyze_job', arguments: { job: 'Frontend Engineer at Northwind' } });
@@ -163,11 +164,51 @@ test('the Connectors card sees when Claude started ObairGo and what it did last'
   assert.equal((await readMcpStatus(handle.db, new Date('2026-12-05T11:00:00.000Z'))).running, false);
 });
 
+test('email addresses and phone numbers are hidden from Claude; dates and years are not (D82)', () => {
+  const { text, email, phone } = hideContacts('Riya Example\nriya@example.com | +91 90000 00000 | (555) 010-0199\nExample Studio 2019 - 2023, 01/2020 - 03/2023\nB.Sc 2015 - 2019 2019 - 2023');
+  assert.equal(email, 'riya@example.com');
+  assert.equal(phone, '+91 90000 00000');
+  assert.equal(text, 'Riya Example\n[email hidden] | [phone hidden] | [phone hidden]\nExample Studio 2019 - 2023, 01/2020 - 03/2023\nB.Sc 2015 - 2019 2019 - 2023');
+});
+
+test('Claude reads the uploaded resume without the contact lines and saves a draft to review (D82)', async t => {
+  if (!handle) return t.skip('MongoDB is not running');
+  const resumes = handle.db.collection('resume');
+  assert.match((await call('read_resume')).text, /No resume is uploaded yet/);
+  await resumes.insertOne({ _id: 'master', name: 'riya-example.pdf', size: 2048, type: 'pdf', hash: 'h1', pages: 1, words: 30, uploadedAt: clock,
+    text: 'Riya Example\nriya@example.com · +91 90000 00000\nFrontend Engineer, Example Studio, 01/2023 - Present\n• Built a design system in React\nSkills: React, TypeScript', parse: { status: 'no-ai' }, draft: null, draftState: null });
+  try {
+    const read = await call('read_resume');
+    assert.equal(read.error, false);
+    assert.doesNotMatch(read.text, /riya@example\.com|90000/);
+    assert.match(read.data.text, /\[email hidden\] · \[phone hidden\]/);
+    assert.match(read.data.rules, /Copy facts exactly[\s\S]*Leave out date of birth[\s\S]*save_resume_reading/);
+    const saved = await call('save_resume_reading', {
+      name: 'Riya Example', headline: { value: 'Frontend Engineer', fromResume: true }, summary: { value: 'Frontend engineer who builds design systems in React.', fromResume: false },
+      skills: ['React', 'TypeScript'], experience: [{ title: 'Frontend Engineer', company: 'Example Studio', start: '01/2023', end: 'Present', current: true, bullets: ['Built a design system in React'] }],
+    });
+    assert.equal(saved.error, false);
+    assert.deepEqual(saved.data.found.fields, ['name', 'email', 'phone', 'headline', 'summary']);
+    const doc = await resumes.findOne({ _id: 'master' });
+    assert.equal(doc.parse.status, 'ready');
+    assert.equal(doc.parse.by, 'claude');
+    assert.equal(doc.draft.email, 'riya@example.com');
+    assert.equal(doc.draft.phone, '+91 90000 00000');
+    assert.equal(doc.draft.sources.name, 'resume');
+    assert.equal(doc.draft.sources.summary, 'ai');
+    const view = await resumeView(handle.db);
+    assert.equal(view.resume.parse.by, 'claude');
+    assert.equal(view.draft.experience[0].company, 'Example Studio');
+    assert.equal(view.resume.text, undefined);
+  } finally { await resumes.deleteOne({ _id: 'master' }); }
+});
+
 test('"Do this in Claude" copies a short message naming the job (D80)', () => {
   const job = { id: 'j1', role: 'Frontend Engineer', company: 'Northwind' };
   assert.equal(claudeMessage('analyze', job), 'Use ObairGo to analyze my job “Frontend Engineer at Northwind” (ObairGo job id j1) and save the analysis.');
   assert.match(claudeMessage('write', job), /write my ATS resume, cover letter and email/);
   assert.match(claudeMessage('write', job, ['letter']), /rewrite my cover letter .* as a new version\.$/);
+  assert.match(claudeMessage('resume'), /read my uploaded resume and fill my profile/);
 });
 
 test('"Connect ObairGo to Claude" downloads an extension that starts ObairGo from this folder (D79)', async t => {

@@ -1,6 +1,6 @@
 import {chromium} from 'playwright';
 import {mkdir} from 'node:fs/promises';
-import {spawn} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {MongoClient} from 'mongodb';
@@ -12,11 +12,16 @@ import {createObairgoServer} from '../src/lib/server/mcp-server.js';
 // so your workspace in the obairgo database is never touched. OBAIRGO_TEST_URL uses a running server instead.
 const output=process.env.OBAIRGO_TEST_OUTPUT||'/tmp/obairgo-ui-checks';
 const dbName=`obairgo_e2e_${randomBytes(4).toString('hex')}`;
-let server=null;let base=process.env.OBAIRGO_TEST_URL;
+// OBAIRGO_TEST_BUILD=1 builds and starts a production server instead of `next dev`. Use it while another ObairGo dev
+// server runs in this folder: a dev server reloads its pages whenever the other one writes into .next.
+const production=process.env.OBAIRGO_TEST_BUILD==='1';
+let server=null;let log='';let base=process.env.OBAIRGO_TEST_URL;
 if(!base){
  const port=3100;base=`http://127.0.0.1:${port}`;
- server=spawn(process.execPath,['node_modules/next/dist/bin/next','dev','--hostname','127.0.0.1','--port',String(port)],{env:{...process.env,MONGODB_URI:`mongodb://127.0.0.1:27017/${dbName}`,OBAIRGO_SECRET_KEY:randomBytes(32).toString('base64'),OBAIRGO_DIST_DIR:'.next-e2e',OBAIRGO_DAILY_CHECK:'off'},stdio:['ignore','pipe','pipe']});
- let log='';server.stdout.on('data',d=>log+=d);server.stderr.on('data',d=>log+=d);
+ const env={...process.env,MONGODB_URI:`mongodb://127.0.0.1:27017/${dbName}`,OBAIRGO_SECRET_KEY:randomBytes(32).toString('base64'),OBAIRGO_DIST_DIR:production?'.next-e2e-build':'.next-e2e',OBAIRGO_DAILY_CHECK:'off'};
+ if(production&&spawnSync(process.execPath,['node_modules/next/dist/bin/next','build'],{env,stdio:'inherit'}).status!==0)throw new Error('The test build failed.');
+ server=spawn(process.execPath,['node_modules/next/dist/bin/next',production?'start':'dev','--hostname','127.0.0.1','--port',String(port)],{env,stdio:['ignore','pipe','pipe']});
+ server.stdout.on('data',d=>log+=d);server.stderr.on('data',d=>log+=d);
  const started=Date.now();
  while(true){
   try{if((await fetch(base+'/api/health')).ok)break;}catch{/* Not ready yet. */}
@@ -52,6 +57,27 @@ try {
   assert.deepEqual(missing,[],`Missing original assets at ${route}`);
   await page.screenshot({path:`${output}/${route.replaceAll('/','-')||'home'}-desktop.png`,fullPage:true});
  }
+ // D83: Home explains ObairGo, the two ways to connect the AI and the usual questions.
+ await page.goto(base+'/',{waitUntil:'networkidle'});
+ for(const name of ['An AI job portal that works for the job seeker','Two ways to use AI. Pick one, or both.','Before you start'])await page.getByRole('heading',{name}).waitFor();
+ for(const name of ['MCP connector · Claude Desktop','API key · OpenAI or Anthropic','Do I need an API key?'])await page.getByRole('heading',{name}).waitFor();
+ assert.equal(await page.getByText('Frontend preview').count(),0);
+ // D81: onboarding step 1 has the tabs "MCP connectors" and "API keys"; either one, or neither, leads on.
+ await page.goto(base+'/onboarding/connect',{waitUntil:'networkidle'});
+ const mcpTab=page.getByRole('tab',{name:/MCP connectors/});const keysTab=page.getByRole('tab',{name:'API keys'});
+ assert.equal(await mcpTab.getAttribute('aria-selected'),'true');
+ await page.getByRole('tabpanel',{name:/MCP connectors/}).getByRole('link',{name:'Connect ObairGo to Claude'}).waitFor();
+ assert.equal(await page.locator('.setup-tab-panel .claude-apify').count(),0);
+ await page.getByText('Not connected yet · you can connect later').waitFor();
+ await page.screenshot({path:`${output}/onboarding-connect-mcp-desktop.png`,fullPage:true});
+ await keysTab.click();
+ assert.equal(await keysTab.getAttribute('aria-selected'),'true');
+ assert.equal(await page.locator('#connect-panel-mcp').isHidden(),true);
+ await page.locator('#connect-panel-keys .provider-card').first().waitFor();
+ await page.getByText('No key yet · you can add one later').waitFor();
+ await page.screenshot({path:`${output}/onboarding-connect-keys-desktop.png`,fullPage:true});
+ await keysTab.press('ArrowLeft');assert.equal(await mcpTab.getAttribute('aria-selected'),'true');
+ assert.equal(await page.getByRole('link',{name:'Continue'}).getAttribute('href'),'/onboarding/upload');
  await page.goto(base+'/jobs');
  await page.getByRole('button',{name:'Add job',exact:true}).click();
  await page.getByRole('button',{name:'Enter manually',exact:true}).click();
@@ -92,7 +118,7 @@ try {
  await page.screenshot({path:`${output}/connectors-claude-desktop.png`});
  // Resume (D46, D51): without a connected AI the file is still saved, and the details are entered by hand.
  await page.goto(base+'/onboarding/upload',{waitUntil:'networkidle'});
- await page.getByText('Connect an AI provider to read your resume automatically.').waitFor();
+ await page.getByText('No API key? Upload your resume and Claude can read it for you').waitFor();
  await page.getByLabel('Choose resume').setInputFiles({name:'example-resume.pdf',mimeType:'application/pdf',buffer:makePdf(['Riya Example','riya@example.com','Frontend Engineer, Example Studio, 01/2023 - Present'])});
  await page.locator('.resume-file').getByText('example-resume.pdf').waitFor();
  await page.locator('.reading-steps').getByText('PDF · 1 KB · 1 page').waitFor();
@@ -101,6 +127,28 @@ try {
  const resumeState=await page.evaluate(async()=>(await fetch('/api/resume').then(r=>r.json())).resume);
  assert.equal(resumeState.parse.status,'no-ai');assert.equal(resumeState.hasText,true);
  assert.equal(await page.evaluate(async()=>{const form=new FormData();form.append('file',new Blob(['not a resume']),'notes.pdf');return (await fetch('/api/resume',{method:'POST',body:form})).status;}),400);
+ // D82: without an API key Claude can read the resume; Claude Desktop is not connected yet here.
+ await page.locator('.claude-read-box').getByRole('button',{name:'Read it in Claude'}).click();
+ await page.getByText('Connect ObairGo to Claude first').waitFor();
+ if(server){
+  const mongo=await new MongoClient('mongodb://127.0.0.1:27017').connect();
+  const claude=new Client({name:'claude-ai',version:'0.1.0'});const [a,b]=InMemoryTransport.createLinkedPair();
+  await createObairgoServer({getDb:async()=>mongo.db(dbName),version:'0.1.0'}).connect(a);await claude.connect(b);
+  const read=await claude.callTool({name:'read_resume',arguments:{}});
+  assert.notEqual(read.isError,true,read.content?.[0]?.text);
+  assert.doesNotMatch(read.content[0].text,/riya@example\.com/);assert.match(read.content[0].text,/\[email hidden\]/);
+  const savedReading=await claude.callTool({name:'save_resume_reading',arguments:{name:'Riya Example',headline:{value:'Frontend Engineer',fromResume:true},experience:[{title:'Frontend Engineer',company:'Example Studio',start:'01/2023',end:'Present',current:true,bullets:[]}]}});
+  await claude.close();await mongo.close();
+  assert.notEqual(savedReading.isError,true,savedReading.content?.[0]?.text);
+  await page.reload({waitUntil:'networkidle'});
+  await page.locator('.reading-steps').getByText('Claude reads your resume').waitFor();
+  await page.locator('.reading-steps').getByText('In your Claude chat · no API cost here').waitFor();
+  await page.locator('.reading-steps').getByText(/email and phone by ObairGo/).waitFor();
+  assert.equal(await page.locator('.claude-read-box').count(),0);
+  await page.screenshot({path:`${output}/onboarding-upload-read-in-claude-desktop.png`,fullPage:true});
+  // The profile below is entered by hand, so this draft is set aside.
+  assert.equal(await page.evaluate(async()=>(await fetch('/api/resume/draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'dismissed'})})).status),200);
+ }
  await page.goto(base+'/profile',{waitUntil:'networkidle'});
  await page.getByText('example-resume.pdf').waitFor();
  await page.getByLabel('Full name').fill('Riya Example');await page.getByLabel('Email').fill('riya@example.com');
@@ -174,4 +222,8 @@ try {
  await page.goto(base+'/dashboard');await page.getByRole('button',{name:'Menu',exact:true}).click();
  await page.getByRole('dialog',{name:'Your workspace'}).waitFor();await page.keyboard.press('Escape');assert.equal(await page.getByRole('dialog').count(),0);
  assert.deepEqual(errors,[]);console.log('Migration, MongoDB persistence, connectors, resume upload, profile editing, job analysis, PDF export, document editing, themes, original assets and mobile checks passed.');
+}catch(err){
+ // The test server's last lines help when a page never loads.
+ if(server)console.error(`Test server log (last lines):\n${log.split('\n').slice(-40).join('\n')}`);
+ throw err;
 }finally{await context.close();await browser.close();await cleanUp();}

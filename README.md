@@ -46,9 +46,9 @@ Resume: upload a PDF or DOCX (up to 10 MB). Your reading model reads the whole f
 
 Jobs: paste a job link and ObairGo reads it on this computer (free when the page includes standard job data, otherwise your reading model reads it); you check the details before saving, and sites that block reading (LinkedIn, for example) ask you to paste the description. "Analyze" lists the job's keywords with their importance; ObairGo then shows where your profile has each one, the match (found weight ÷ total weight), and the years and degree asked for. Tick "I have this" for skills you really have. "Generate documents" writes an ATS resume, a cover letter and a recruiter email in one request, only from your profile's facts; each can be rewritten on its own, and the tailored resume's match is shown. Download the resume and letter as DOCX or PDF (A4, one column), made on this computer. The cost is shown on every AI button.
 
-Claude, without an API key: on Connectors click **Connect ObairGo to Claude**, open the downloaded `obairgo.mcpb` (double-click, or drag it into Claude Desktop) and click Install. Claude Desktop then starts ObairGo's MCP server from this folder whenever it runs, and the card turns "Connected". Ask Claude, for example, "List my saved jobs in ObairGo", or click **Do this in Claude** on a job: ObairGo copies a short message for that job and opens Claude; paste it into a new chat. What Claude saves shows up in the open ObairGo page within a few seconds. ObairGo must stay in this folder with MongoDB running; if you move the folder, download the extension again. claude.ai in a browser and ChatGPT cannot use this local extension.
+Claude, without an API key: in onboarding step 1 choose the **MCP connectors** tab (or open Connectors) and click **Connect ObairGo to Claude**, open the downloaded `obairgo.mcpb` (double-click, or drag it into Claude Desktop) and click Install. Claude Desktop then starts ObairGo's MCP server from this folder whenever it runs, and the card turns "Connected". Ask Claude, for example, "List my saved jobs in ObairGo", or click **Do this in Claude** on a job: ObairGo copies a short message for that job and opens Claude; paste it into a new chat. What Claude saves shows up in the open ObairGo page within a few seconds. ObairGo must stay in this folder with MongoDB running; if you move the folder, download the extension again. claude.ai in a browser and ChatGPT cannot use this local extension.
 
-**Production build, 72 unit tests and the browser check (`npm run test:browser`) pass.** Live job-board search is next. Exports contain your profile and application text.
+**Production build, 74 unit tests and the browser check (`npm run test:browser`) pass.** Live job-board search is next. Exports contain your profile and application text.
 
 All 321 original Figma SVGs are present. Typography uses Inter throughout, in the app and in the Figma file; app page titles are 28 px. The Inter variable font and its OFL license are included locally. `npm run test:browser` starts its own server with a temporary database and removes it afterwards. See [implementation status and checks](docs/IMPLEMENTATION.md).
 
@@ -58,7 +58,7 @@ Job hunting means rewriting the same resume over and over, guessing which keywor
 
 - **Your resume, understood.** Upload it once; ObairGo parses it into a clean profile and asks AI to fill the gaps.
 - **Bring your own AI.** Connect your own ChatGPT (OpenAI) or Claude (Anthropic) key. Your data goes only to the provider you choose.
-- **Or use it in Claude, no API key.** One click on Connectors downloads the ObairGo extension for Claude Desktop. Claude then reads your jobs, analyzes them and writes your files with ObairGo's rules, using your Claude plan, and the web app shows the results by itself.
+- **Or use it in Claude, no API key.** One click in onboarding or on Connectors downloads the ObairGo extension for Claude Desktop. Claude then reads your resume (your email and phone stay on this computer), your jobs, analyzes them and writes your files with ObairGo's rules, using your Claude plan, and the web app shows the results by itself.
 - **Know your match.** Paste a job link, or paste the job description directly if the link cannot be read. See which requirements your resume supports and which relevant keywords are missing. The match score measures how closely your resume aligns with the job description. It does not estimate your chance of being hired.
 - **One click to tailor.** Generate an ATS-friendly resume and a cover letter for that exact job using your actual skills and experience.
 - **Everything in one place.** Each job gets its own application folder: the match report, tailored resume, cover letter, recruiter email and apply link.
@@ -95,6 +95,7 @@ Job hunting means rewriting the same resume over and over, guessing which keywor
 - [x] Show the recruiter email when the post has one
 - [x] One place per job: match, files, stage (Saved → Applied → Interview → Offer → Rejected)
 - [x] Use ObairGo in Claude Desktop without an API key (MCP extension, "Do this in Claude")
+- [x] Onboarding tabs "MCP connectors" and "API keys", resume reading in Claude, a Home page that explains ObairGo
 - [ ] Job search via Apify MCP: LinkedIn, Indeed, Naukri, Google Jobs, Apna and more (in Claude today through Apify's own connector)
 - [ ] ChatGPT, when OpenAI opens write tools to more plans
 

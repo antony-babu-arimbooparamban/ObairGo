@@ -36,6 +36,10 @@ Copy facts exactly as the resume states them. Never invent or guess employers, j
 
 Return only the JSON.`;
 
+// The same rules for Claude reading the resume through the ObairGo extension (D82). Email addresses and phone
+// numbers are hidden from Claude; ObairGo fills them in from the file.
+export const resumeClaudeRules = resumeSystem.replace('Return only the JSON.', 'Email addresses and phone numbers are hidden from you on purpose: leave them out. ObairGo fills them in from the file itself. When you are done, save the fields with save_resume_reading.');
+
 export const resumePrompt = 'Read the attached resume and return the profile JSON.';
 export const resumeTextPrompt = resumeText => `Read this resume and return the profile JSON.\n\n<resume>\n${resumeText}\n</resume>`;
 

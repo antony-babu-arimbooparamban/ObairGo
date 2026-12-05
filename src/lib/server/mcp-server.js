@@ -14,12 +14,14 @@ import { assembleEmail, assembleLetter, assembleResume, resumeFacts } from './ap
 import { blockedStatus, fetchPublicPage, findJobPosting, guessWorkMode, htmlToText, jobFromPosting, looksLikeLoginWall, pageTitle } from './job-fetch.js';
 import { analysisPrompt, analysisRules, documentsPrompt, documentsRules, lengths, tones } from './job-prompts.js';
 import { recordMcpUse } from './mcp-status.js';
+import { resumeForClaude, saveClaudeReading } from './resume.js';
 import { applySync, loadWorkspace } from './store.js';
 
 // ObairGo's MCP server (D74–D78). Claude does the AI work; ObairGo keeps the data, checks every value with the same
 // sanitizers as the web app, works out the match itself and hands Claude the same rules the API path uses.
 
 const instructions = `ObairGo is the person's own job-application workspace on this computer: their profile, saved jobs, keyword matches and application files. The ObairGo web app shows what you save at once.
+- To fill the profile from the uploaded resume: read_resume, follow its rules exactly, then save_resume_reading. The person reviews the draft in ObairGo.
 - Find jobs with list_jobs and get_job. For a job link: read_job_link, then add_job once the person wants it saved.
 - To analyze a job: get_analysis_brief, follow its rules exactly, then save_job_analysis. ObairGo works out the match % itself. Report it with the missing keywords, most important first, and ask which ones the person really has (confirm_keywords).
 - To write a resume, cover letter or email: get_writing_brief, follow its honesty rules and format exactly, then save_documents. Never invent an employer, title, date, degree, number or achievement.
@@ -108,6 +110,38 @@ export function createObairgoServer({ getDb, now = () => new Date(), getPage = f
   tool('get_job', z.object({ job_id: jobId, include_file_text: z.boolean().optional().describe('Also return the text of the job’s files.') }), read, async ({ job_id, include_file_text }) => {
     const { workspace } = await state();
     return jobView(workspace, findJob(workspace, job_id), now(), { fileText: include_file_text === true });
+  });
+
+  tool('read_resume', z.object({}), read, async () => {
+    try { return { ...(await resumeForClaude(await getDb())), next: 'Read the text with these rules, then call save_resume_reading.' }; }
+    catch (err) { throw problem(err.message); }
+  });
+
+  // Every field is optional: the reading leaves out what the resume does not state. ObairGo's sanitizers clean the rest.
+  const line = (max = 300) => z.string().max(max).optional();
+  const lines = (max = 300, count = 60) => z.array(z.string().max(max)).max(count).optional();
+  const written = z.object({ value: z.string().max(3000), fromResume: z.boolean().describe('False when the resume has none and you wrote it from its facts.') }).optional();
+  const dates = { start: line(40), end: line(40) };
+  tool('save_resume_reading', z.object({
+    name: line(), location: line(), headline: written, summary: written,
+    linkedin: line(500), portfolio: line(500), github: line(500),
+    skills: lines(100, 200), skillGroups: z.array(z.object({ name: z.string().max(100), skills: z.array(z.string().max(100)).max(100) })).max(12).optional(),
+    languages: lines(60, 30),
+    experience: z.array(z.object({ title: line(), company: line(), location: line(), ...dates, current: z.boolean().optional(), bullets: lines(1500, 40) })).max(40).optional(),
+    education: z.array(z.object({ degree: line(), school: line(), location: line(), ...dates, grade: line(60) })).max(20).optional(),
+    projects: z.array(z.object({ name: line(), role: line(), link: line(500), ...dates, bullets: lines(1500, 30) })).max(30).optional(),
+    certifications: z.array(z.object({ name: line(), issuer: line(), date: line(40), link: line(500) })).max(40).optional(),
+    preferredLocations: lines(100, 20), workMode: line(40), noticePeriod: line(60),
+  }), write, async args => {
+    let draft;
+    try { draft = await saveClaudeReading(await getDb(), args, now()); }
+    catch (err) { throw problem(err.message); }
+    const found = ['name', 'email', 'phone', 'location', 'headline', 'summary'].filter(key => draft[key]);
+    return {
+      saved: 'A profile draft from the resume.',
+      found: { fields: found, skills: draft.skills.length, roles: draft.experience.length, education: draft.education.length, projects: draft.projects.length, totalExperience: draft.totalExperience },
+      next: 'Tell the person the draft is ready to review in ObairGo (Onboarding step 2 shows it at once; then Review profile). It becomes the profile only after they save it there.',
+    };
   });
 
   tool('get_profile', z.object({}), read, async () => {

@@ -21,12 +21,14 @@ export function useDoInClaude(resetKey) {
   useEffect(() => { check(); }, [check]);
   useEffect(() => { setShown(null); }, [resetKey]);
 
+  // Returns true when the message went to Claude (copied, or shown to copy), false when Claude is not connected yet.
   async function start(message) {
     // Checked on load, so the click can open Claude at once; checked again only when it was not connected.
-    if (!connected.current && !(await check())) { setShown({ connect: true }); return; }
+    if (!connected.current && !(await check())) { setShown({ connect: true }); return false; }
     const copied = await copyText(message);
     setShown({ message, copied });
     if (copied) window.location.href = OPEN_CLAUDE;
+    return true;
   }
 
   const panel = !shown ? null : shown.connect

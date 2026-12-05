@@ -28,3 +28,4 @@ storage/
 
 # Local Claude Code preview configuration
 .claude/
+.next-e2e-build/

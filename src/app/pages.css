@@ -304,15 +304,30 @@
 .feature-small { display:flex; align-items:center; justify-content:space-between; gap:16px; grid-column:span 3; }
 .feature-small h3 { font-size:18px; }
 .feature-small p { margin:0; font-size:13px; color:var(--secondary); }
-.home-connectors { display:grid; grid-template-columns:1fr 1fr; gap:64px; max-width:1280px; margin:auto; padding:64px 56px; border:1px solid var(--brand); border-radius:24px; background:var(--brand-soft-gradient); }
-.home-connectors h2 { font-size:40px; line-height:1.1; margin:16px 0; }
-.home-connectors p, .home-connectors ul { color:var(--secondary); }
-.home-connectors ul { padding-left:20px; margin:20px 0; line-height:2; font-size:13px; }
-.connector-examples { display:flex; flex-direction:column; gap:12px; }
-.connector-examples > div { display:flex; align-items:center; gap:12px; padding:16px; background:white; border:1px solid #e6e9ee; border-radius:12px; }
-.connector-examples > div > span:nth-child(2) { flex:1; display:flex; flex-direction:column; }
-.connector-examples small { font-size:11px; color:var(--secondary); margin-top:3px; }
-.connector-examples > a { padding:12px; border:1px dashed var(--brand); border-radius:12px; text-align:center; color:var(--brand); font-size:13px; }
+/* Home: what ObairGo is, two ways to connect the AI, questions (D83) */
+.home-what { padding-bottom:48px; }
+.what-cards, .ai-ways, .question-grid { display:grid; gap:24px; max-width:1280px; margin:auto; }
+.what-cards { grid-template-columns:repeat(3,1fr); }
+.what-cards article, .ai-ways article, .question-grid article { display:flex; flex-direction:column; gap:14px; padding:28px; background:var(--surface); border:1px solid var(--border); border-radius:24px; min-width:0; }
+.what-cards p, .ai-ways p, .question-grid p { color:var(--secondary); }
+.home-tile { display:grid; place-items:center; width:48px; height:48px; border-radius:14px; flex:none; }
+.home-tile.tile-brand { background:var(--brand-gradient); }
+.home-tile.tile-ai { background:var(--ai-gradient); }
+.what-it-does { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; max-width:1100px; margin:48px auto 0; padding:0; list-style:none; }
+.what-it-does li { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:999px; background:var(--brand-soft); font-size:14px; font-weight:500; }
+.ai-ways { grid-template-columns:1fr 1fr; }
+.ai-ways article { gap:16px; padding:32px; }
+.ai-way-top { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.ai-ways ul { display:grid; gap:10px; margin:0; padding:0; list-style:none; }
+.ai-ways li { display:flex; gap:10px; align-items:flex-start; }
+.ai-ways li .icon-slot { margin-top:2px; }
+.ai-ways strong { margin-top:auto; padding-top:16px; border-top:1px solid var(--border); font-weight:600; }
+.ai-ways-action { display:flex; justify-content:center; margin-top:32px; }
+.question-grid { grid-template-columns:1fr 1fr; align-items:start; }
+.question-grid article { gap:10px; padding:24px; border-radius:20px; }
+@media (max-width:1023px) { .what-cards { grid-template-columns:1fr; } .ai-ways, .question-grid { grid-template-columns:1fr; } }
+@media (max-width:767px) { .what-cards article, .ai-ways article { padding:24px; } .what-it-does { justify-content:flex-start; margin-top:32px; } }
+
 .open-source-section { padding-top:24px; padding-bottom:24px; }
 .open-source-panel { display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:64px; max-width:1280px; margin:auto; padding:56px; border-radius:24px; color:white; background:linear-gradient(160deg,#0a6247,#11996a 55%,#36c6a4); box-shadow:0 12px 24px #0a614733; }
 .open-source-panel .overline { color:#ffffffc0; }
@@ -349,6 +364,17 @@
 .setup-connect-layout h1, .setup-upload-layout h1 { font-size:40px; }
 .setup-connect-layout > section > p, .setup-upload-layout > section > p { font-size:18px; color:var(--secondary); }
 .setup-connect-layout > .provider-grid { grid-template-columns:1fr; }
+/* Step 1 tabs: MCP connectors and API keys (D81) */
+.setup-connect-panel { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.setup-tabs { display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--muted); }
+.setup-tab { flex:1; display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 16px; border:0; border-radius:9px; background:transparent; color:var(--secondary); font:var(--type-button); cursor:pointer; white-space:nowrap; }
+.setup-tab[aria-selected="true"] { background:var(--surface); color:var(--text); box-shadow:0 1px 3px #0002; }
+.setup-tab .ai-label { padding:2px 8px; }
+.tab-icon { width:16px; height:16px; flex:none; background:currentColor; -webkit-mask:var(--mask) center/contain no-repeat; mask:var(--mask) center/contain no-repeat; }
+.setup-tab-panel { display:flex; flex-direction:column; gap:16px; }
+.setup-tab-panel[hidden] { display:none; }
+.setup-tab-panel .provider-grid { grid-template-columns:1fr; }
+@media (max-width:479px) { .setup-tab { padding:10px 8px; font-size:13px; } .setup-tab .ai-label { display:none; } }
 .setup-action-bar { display:flex; align-items:center; justify-content:space-between; gap:24px; border-top:1px solid var(--border); padding:24px max(32px,calc((100vw - 1200px)/2)); }
 .resume-dropzone { display:flex; flex-direction:column; align-items:center; gap:20px; padding:40px 24px; border:2px dashed var(--brand); border-radius:24px; background:var(--brand-soft-gradient); text-align:center; }
 .setup-upload-layout > .panel { display:flex; flex-direction:column; gap:20px; }
@@ -387,7 +413,6 @@
   .home-section { padding:72px 32px; }
   .how-steps { grid-template-columns:1fr 1fr; }
   .feature-card { padding:24px; }
-  .home-connectors, .open-source-panel { gap:32px; padding:40px; }
   .theme-card-grid { gap:12px; }
   .theme-choice { padding:12px; }
   .theme-choice.selected { padding:11px; }
@@ -402,7 +427,6 @@
   .feature-match, .feature-card { grid-column:span 3; }
   .feature-match-body { flex-direction:column; }
   .feature-small { flex-direction:column; align-items:flex-start; }
-  .home-connectors, .open-source-panel { grid-template-columns:1fr; }
   .setup-header nav { gap:16px; }
   .setup-connect-layout, .setup-upload-layout { gap:32px; padding:40px 24px; }
   .welcome-content h1 { font-size:44px; }
@@ -482,9 +506,6 @@
   .how-steps, .feature-bento { display:grid; grid-template-columns:1fr; gap:16px; }
   .feature-card, .feature-match, .feature-small { grid-column:auto; }
   .feature-match-body { padding:16px; }
-  .home-connectors, .open-source-panel { padding:24px; gap:32px; }
-  .home-connectors h2, .open-source-panel h2 { font-size:32px; }
-  .connector-examples > div { flex-wrap:wrap; }
   .site-footer { padding:48px 20px 24px; grid-template-columns:1fr 1fr; gap:32px; }
   .site-footer > div:first-child { grid-column:1/-1; }
   .setup-header { padding:20px; gap:12px; flex-wrap:wrap; }
@@ -513,7 +534,6 @@
 .entry-tabs button[aria-pressed="true"] { color:var(--text); background:var(--surface); box-shadow:0 1px 3px #0001; }
 .entry-provider-state { display:grid; gap:16px; padding:24px 0; }
 .entry-provider-state input { width:100%; }
-.home-preview-note { position:relative; z-index:1; margin:0 auto 20px; padding:8px 16px; color:#5d6862; font-size:12px; text-align:center; }
 .match-ring strong,.match-ring small { position:relative; z-index:1; }
 
 /* Backend connections (D35–D41) */
@@ -771,6 +791,12 @@
 .claude-handoff { display:grid; gap:12px; margin-top:16px; padding:16px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
 .panel > .claude-handoff:first-of-type { margin:0 0 16px; }
 .claude-handoff-title { display:flex; gap:8px; align-items:center; font-weight:500; }
+/* "Read it in Claude" on the upload step and the Profile resume card (D82) */
+.claude-read-box { display:grid; gap:12px; justify-items:start; padding:20px; border:1px solid color-mix(in srgb, var(--ai) 45%, transparent); border-radius:16px; background:var(--ai-soft-gradient); }
+.claude-read-box p { color:var(--secondary); }
+.claude-read-box .claude-read-title { display:flex; gap:8px; align-items:center; color:var(--text); font-weight:600; }
+.profile-review .claude-read-box { padding:16px; }
+.profile-review .claude-handoff, .setup-upload-layout .claude-handoff { margin-top:0; }
 .claude-message { padding:12px; border-radius:8px; background:var(--muted); color:var(--text); overflow-wrap:anywhere; user-select:all; }
 .icon-text-button { display:inline-flex; gap:6px; align-items:center; }
 .match-card .notice, .editor-controls .notice { margin-top:16px; flex-direction:column; align-items:flex-start; gap:12px; }

@@ -8,6 +8,8 @@ export const EXTENSION_FILE = 'obairgo.mcpb';
 export const claudeTools = [
   { name: 'list_jobs', title: 'List saved jobs', description: 'Lists the jobs saved in ObairGo with their id, stage, match % and files.' },
   { name: 'get_job', title: 'Read a job', description: 'Reads one saved job: the description, the keyword match with what is missing, the experience and degree checks, and its files.' },
+  { name: 'read_resume', title: 'Read the uploaded resume', description: 'Returns the text of the resume uploaded in ObairGo, with email addresses and phone numbers hidden, and ObairGo’s reading rules. Call it before save_resume_reading.' },
+  { name: 'save_resume_reading', title: 'Fill the profile from the resume', description: 'Saves the facts read from the resume as a profile draft. The person reviews it in ObairGo before it becomes the profile; ObairGo fills in the email and phone itself.' },
   { name: 'get_profile', title: 'Read the profile', description: 'Reads the facts in the ObairGo profile that applications may use. Contact details and salary are left out.' },
   { name: 'read_job_link', title: 'Read a job link', description: 'Opens a public job page from this computer and returns its job details, or the page text to read.' },
   { name: 'add_job', title: 'Add a job', description: 'Saves a job in ObairGo.' },
@@ -23,6 +25,7 @@ export const claudeTools = [
 // What the Connectors card says Claude did last.
 export const toolActions = {
   list_jobs: 'looked at your jobs', get_job: 'read a job', get_profile: 'read your profile', read_job_link: 'read a job link',
+  read_resume: 'read your resume', save_resume_reading: 'filled your profile from your resume',
   add_job: 'added a job', get_analysis_brief: 'started a job analysis', save_job_analysis: 'saved a job analysis',
   confirm_keywords: 'confirmed keywords', get_writing_brief: 'started writing application files', save_documents: 'saved application files',
   set_job_stage: 'changed a job’s stage', export_document: 'saved a file to Downloads',
@@ -43,8 +46,9 @@ export function promptText(name, job) {
 const named = job => `“${job.role} at ${job.company}” (ObairGo job id ${job.id})`;
 const fileNames = { resume: 'ATS resume', letter: 'cover letter', email: 'email draft' };
 
-// The message "Do this in Claude" copies (D80).
+// The message "Do this in Claude" copies (D80), and "Read it in Claude" for the resume (D82).
 export function claudeMessage(action, job, which = []) {
+  if (action === 'resume') return 'Use ObairGo to read my uploaded resume and fill my profile with ObairGo’s reading rules.';
   if (action === 'analyze') return `Use ObairGo to analyze my job ${named(job)} and save the analysis.`;
   const kinds = which.filter(kind => fileNames[kind]);
   if (!kinds.length || kinds.length === 3) return `Use ObairGo to write my ATS resume, cover letter and email for ${named(job)} and save them.`;

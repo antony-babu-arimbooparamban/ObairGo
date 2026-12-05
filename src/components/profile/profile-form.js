@@ -11,7 +11,7 @@ import { Button, Icon } from '../ui/icon';
 import { Card, LinkButton, Notice, PageHeading, SourceBadge } from '../ui/page-parts';
 import { CompareDialog } from './compare-dialog';
 import { ChipField, EntryList } from './profile-parts';
-import { resumeMeta, useResumeReader, useResumeView } from './resume-reader';
+import { ClaudeReadBox, resumeMeta, useResumeInClaude, useResumeReader, useResumeView } from './resume-reader';
 
 const required = key => key === 'name' || key === 'email';
 // Optional, but asked for when empty: application forms in India usually want them (D49).
@@ -54,6 +54,9 @@ export default function ProfileForm({ onboarding = false }) {
     if (result.reused && result.resume.draft !== 'pending') { notify('This resume is already in your profile.'); return; }
     offerDraft(result.draft, result.costUsd);
   } });
+
+  // Without an API key Claude reads the resume (D82); its draft is offered like any other.
+  const claude = useResumeInClaude({ resume: state.resume, reload, onDone: data => { notify('Claude read your resume.'); offerDraft(data.draft, null); } });
 
   useEffect(() => {
     if (!ready || !view || initialized.current) return;
@@ -182,7 +185,7 @@ export default function ProfileForm({ onboarding = false }) {
         <input ref={fileRef} type="file" accept=".pdf,.docx" className="sr-only" aria-label="Choose resume" onChange={e => { reader.read(e.target.files[0]); e.target.value = ''; }}/>
         <Button type="button" onClick={() => fileRef.current.click()} disabled={reader.busy || !ready}>{reader.busy ? 'Reading your resume…' : resume ? 'Replace resume' : 'Upload resume'}</Button>
         {reader.error && reader.phase !== 'no-ai' && <p className="form-error" role="alert">{reader.error}</p>}
-        {parse?.status === 'no-ai' && <LinkButton href="/connectors">Connect AI</LinkButton>}
+        {view && !view.reading && resume?.hasText && !view.draft && parse?.status !== 'ready' && !reader.busy ? <ClaudeReadBox claude={claude}/> : parse?.status === 'no-ai' && <LinkButton href="/connectors">Connect AI</LinkButton>}
         <p className="caption muted">A new file shows what changed. Your edits stay unless you choose the new version.</p>
       </Card>
       <Card title="Know where each field came from">

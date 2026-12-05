@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatEstimate } from '@/lib/ai-catalog';
 import { api } from '@/lib/api-client';
+import { claudeMessage } from '@/lib/claude-connector';
 import { useWorkspace } from '../workspace-provider';
 import { Icon } from '../ui/icon';
+import { ClaudeButton, useDoInClaude } from '../claude/do-in-claude';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -60,6 +62,45 @@ export function useResumeReader({ onRead } = {}) {
   return { phase, error, read, parse, busy: phase === 'uploading' || phase === 'reading' };
 }
 
+// "Read it in Claude" (D82): without an API key Claude reads the resume through the ObairGo extension. The resume
+// record is not part of the workspace, so the page checks it every 3 seconds (and on focus) until Claude saved a draft.
+export function useResumeInClaude({ resume, reload, onDone }) {
+  const readByClaude = resume?.parse?.by === 'claude' ? resume.parse.at : null;
+  const claude = useDoInClaude(readByClaude);
+  const [waiting, setWaiting] = useState(false);
+  const since = useRef(null);
+  const done = useRef(onDone); done.current = onDone;
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const data = await reload();
+      const parse = data?.resume?.parse;
+      if (parse?.by === 'claude' && parse.at && parse.at !== since.current) { setWaiting(false); done.current?.(data); }
+    };
+    const timer = setInterval(check, 3000);
+    window.addEventListener('focus', check);
+    return () => { clearInterval(timer); window.removeEventListener('focus', check); };
+  }, [waiting, reload]);
+  async function start() {
+    since.current = readByClaude;
+    if (await claude.start(claudeMessage('resume'))) setWaiting(true);
+  }
+  return { start, panel: claude.panel, waiting };
+}
+
+// The box on the upload step and the Profile resume card (Figma 101:7135).
+export function ClaudeReadBox({ claude }) {
+  return <>
+    <div className="claude-read-box">
+      <p className="claude-read-title"><Icon name="jobs-match-imgIconSparkles" size={18} themed={false}/>No API key here, so Claude reads it</p>
+      <p>Claude reads your resume through ObairGo with the same rules: facts copied exactly, nothing added. Claude does not see your email or phone; ObairGo fills them in from the file.</p>
+      <ClaudeButton onClick={claude.start} disabled={claude.waiting}>{claude.waiting ? 'Waiting for Claude…' : 'Read it in Claude'}</ClaudeButton>
+    </div>
+    {claude.panel}
+  </>;
+}
+
 export function resumeMeta(resume) {
   if (!resume) return '';
   const size = `${Math.max(1, Math.round(resume.size / 1024))} KB`;
@@ -74,7 +115,7 @@ export function CostNote({ reading, problem = null, connectHref = '/connectors',
     ? <span>Reading uses {reading.name}{reading.costUsd !== null ? ` and costs about ${formatEstimate(reading.costUsd)}` : ''}. You can change the model in Connectors.</span>
     : problem
       ? <span>{problem} You can still upload your resume and enter your details by hand. <Link href="/connectors">Open Connectors</Link></span>
-      : <span>Connect an AI provider to read your resume automatically. You can still upload it and enter your details by hand. <Link href={connectHref}>Connect AI</Link></span>}</p>;
+      : <span>No API key? Upload your resume and Claude can read it for you, or enter your details by hand. <Link href={connectHref}>Connect AI</Link></span>}</p>;
 }
 
 export function countSources(profile) {
@@ -83,21 +124,24 @@ export function countSources(profile) {
 }
 
 // The progress card on the upload step: one row per stage of reading.
-export function ReadingSteps({ resume, phase, draft, reading, needsYou = 0 }) {
+export function ReadingSteps({ resume, phase, draft, reading, needsYou = 0, waitingForClaude = false }) {
   const status = resume?.parse?.status;
   const read = status === 'ready';
+  const byClaude = read && resume.parse.by === 'claude';
   const counts = countSources(draft);
   const model = resume?.parse?.model && resume.parse.model !== reading?.model ? resume.parse.model : reading?.name || 'AI';
   const steps = [
     { title: 'Upload file', detail: resume ? resumeMeta(resume) : 'PDF or DOCX, up to 10 MB', state: resume ? 'done' : phase === 'uploading' ? 'active' : 'waiting' },
-    { title: 'AI reads your resume', detail: read ? `${model}${Number.isFinite(resume?.parse?.costUsd) ? ` · ${formatEstimate(resume.parse.costUsd)}` : ''}` : status === 'failed' || phase === 'failed' ? 'Could not read it. Try again.' : status === 'no-ai' || phase === 'no-ai' ? 'Connect AI to read it automatically' : reading ? `${reading.name} · about ${formatEstimate(reading.costUsd)}` : 'Needs a connected AI provider', state: read ? 'done' : phase === 'reading' ? 'active' : status === 'failed' || phase === 'failed' ? 'failed' : 'waiting' },
-    { title: 'Fill your profile', detail: read ? `${counts.resume} fields from your resume` : 'Contact, experience, education, skills and more', state: read ? 'done' : 'waiting' },
+    byClaude || waitingForClaude
+      ? { title: 'Claude reads your resume', detail: read ? 'In your Claude chat · no API cost here' : 'Waiting for Claude. Paste the message into a new Claude chat.', state: read ? 'done' : 'active' }
+      : { title: 'AI reads your resume', detail: read ? `${model}${Number.isFinite(resume?.parse?.costUsd) ? ` · ${formatEstimate(resume.parse.costUsd)}` : ''}` : status === 'failed' || phase === 'failed' ? 'Could not read it. Try again.' : status === 'no-ai' || phase === 'no-ai' ? 'Connect AI to read it automatically' : reading ? `${reading.name} · about ${formatEstimate(reading.costUsd)}` : 'Needs a connected AI provider', state: read ? 'done' : phase === 'reading' ? 'active' : status === 'failed' || phase === 'failed' ? 'failed' : 'waiting' },
+    { title: 'Fill your profile', detail: read ? `${counts.resume} fields from your resume${byClaude ? ' · email and phone by ObairGo' : ''}` : 'Contact, experience, education, skills and more', state: read ? 'done' : 'waiting' },
     { title: 'AI suggestions', detail: read ? counts.ai ? 'Headline, summary and skill groups. You approve them.' : 'No suggestions needed' : 'Headline, summary and skill groups', state: read ? 'done' : 'waiting', ai: true },
     { title: 'Ready for review', detail: read ? needsYou ? `${needsYou} field${needsYou === 1 ? '' : 's'} need you` : 'Everything is filled in' : 'Check every field before saving', state: read ? 'done' : 'waiting' },
   ];
   const percent = Math.round((steps.filter(s => s.state === 'done').length / steps.length) * 100);
   return <div className="reading-card">
-    <header><h2>Reading your resume</h2><span>{percent}%</span></header>
+    <header><h2>{waitingForClaude && !read ? 'Claude is reading your resume' : 'Reading your resume'}</h2><span>{percent}%</span></header>
     <div className="meter" role="progressbar" aria-label="Reading progress" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${percent}%` }}/></div>
     <ol className="reading-steps">{steps.map(step => <li key={step.title} className={`step-${step.state}${step.ai ? ' step-ai' : ''}`}>
       <span className="step-icon" aria-hidden="true">{step.state === 'done' ? '✓' : step.state === 'failed' ? '!' : step.state === 'active' ? <i className="spinner"/> : ''}</span>

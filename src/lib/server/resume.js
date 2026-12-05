@@ -5,7 +5,7 @@ import { aiTasks } from '../ai-catalog.js';
 import { profileFromParsed, sanitizeProfile } from '../profile.js';
 import { runAiTask, taskPreview, taskProblem } from './ai.js';
 import { HttpError } from './http.js';
-import { readJsonAnswer, resumePrompt, resumeSchema, resumeSystem, resumeTextPrompt } from './resume-prompt.js';
+import { readJsonAnswer, resumeClaudeRules, resumePrompt, resumeSchema, resumeSystem, resumeTextPrompt } from './resume-prompt.js';
 
 // One master resume (D24, D51). The file is kept in GridFS (D42); the record `resume/master` holds its
 // details, the extracted text, the reading status and the profile draft the AI produced.
@@ -67,7 +67,7 @@ export function publicResume(doc) {
   const parse = doc.parse || {};
   return {
     name: doc.name, size: doc.size, type: doc.type, pages: doc.pages ?? null, words: doc.words ?? 0, hasText: Boolean(doc.text), uploadedAt: doc.uploadedAt,
-    parse: { status: parse.status || 'pending', model: parse.model || '', costUsd: Number.isFinite(parse.costUsd) ? parse.costUsd : null, at: parse.at || null, error: parse.error || '', code: parse.code || '', usedFile: parse.usedFile === true },
+    parse: { status: parse.status || 'pending', model: parse.model || '', by: parse.by || '', costUsd: Number.isFinite(parse.costUsd) ? parse.costUsd : null, at: parse.at || null, error: parse.error || '', code: parse.code || '', usedFile: parse.usedFile === true },
     draft: doc.draft ? (doc.draftState || 'pending') : null,
   };
 }
@@ -142,6 +142,46 @@ export async function parseResume(db, { adapters, now = new Date() } = {}) {
     await col.updateOne({ _id: MASTER, hash: doc.hash }, { $set: { parse: { status: 'failed', at: now, error: message, code: failure?.code || '' } } });
     throw failure;
   }
+}
+
+// Contact lines stay on this computer when Claude reads the resume (D82): email addresses and phone numbers are
+// replaced in the text Claude gets, and ObairGo keeps the first of each to fill in the draft itself.
+const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9-]+(?:\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi;
+const PHONE = /(?<![\w/])\+?\(?\d[\d\s().-]{6,}\d(?![\w/])/g;
+const yearsOnly = value => (value.match(/\d+/g) || []).every(group => /^(19|20)\d\d$/.test(group));
+export function hideContacts(text) {
+  let email = ''; let phone = '';
+  const hidden = String(text || '')
+    .replace(EMAIL, found => { email ||= found; return '[email hidden]'; })
+    .replace(PHONE, found => {
+      const digits = found.replace(/\D/g, '');
+      // A phone number has 10 to 15 digits; date ranges such as "2019 - 2023" are left alone.
+      if (digits.length < 10 || digits.length > 15 || yearsOnly(found)) return found;
+      phone ||= found.trim();
+      return '[phone hidden]';
+    });
+  return { text: hidden, email, phone };
+}
+
+const CLAUDE_READER = 'Claude in Claude Desktop';
+
+// What read_resume gives Claude: the resume text without contact lines, and the reading rules.
+export async function resumeForClaude(db) {
+  const doc = await getResume(db);
+  if (!doc) throw new HttpError(404, 'No resume is uploaded yet. Ask the person to upload it in ObairGo (Onboarding step 2 or Profile).', 'no-resume');
+  if (!doc.text) throw new HttpError(400, 'No text could be read from this file (it may be a scanned PDF). Ask the person to upload a PDF or DOCX with text, or to enter their details by hand.', 'no-text');
+  return { file: doc.name, pages: doc.pages ?? null, rules: resumeClaudeRules, text: hideContacts(doc.text).text };
+}
+
+// Saves what Claude read as the profile draft, the same way an API reading does; the person reviews it in ObairGo.
+export async function saveClaudeReading(db, parsed, now = new Date()) {
+  const doc = await getResume(db);
+  if (!doc) throw new HttpError(404, 'No resume is uploaded yet.', 'no-resume');
+  const { email, phone } = hideContacts(doc.text);
+  const draft = profileFromParsed({ ...parsed, email, phone }, now);
+  const parse = { status: 'ready', model: CLAUDE_READER, by: 'claude', costUsd: null, at: now, usedFile: false };
+  await db.collection('resume').updateOne({ _id: MASTER, hash: doc.hash }, { $set: { parse, draft, draftState: null } });
+  return draft;
 }
 
 // The draft is offered once: 'applied' when the user saves the profile with it, 'dismissed' when they keep theirs (D47).

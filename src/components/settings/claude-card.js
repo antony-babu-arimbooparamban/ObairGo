@@ -62,8 +62,9 @@ function ConnectedState({ status }) {
   </div>;
 }
 
-// "Use ObairGo in Claude" on Connectors (D74–D80, Figma 97:6728 and 97:6789).
-export function ClaudeCard() {
+// "Use ObairGo in Claude" on Connectors (D74–D80, Figma 97:6728 and 97:6789) and in onboarding step 1 (D81, Figma 101:6949).
+// `compact` leaves out the Apify row; `onStatus` hears every status the card reads.
+export function ClaudeCard({ compact = false, onStatus }) {
   const { notify } = useWorkspace();
   const [downloaded, setDownloaded] = useState(false);
   // Checks every 3 seconds after the download, so the card turns Connected soon after Install.
@@ -74,6 +75,7 @@ export function ClaudeCard() {
     if (wasConnected.current === false && status.connected) notify('ObairGo is connected to Claude.');
     wasConnected.current = status.connected;
   }, [status, notify]);
+  useEffect(() => { if (status) onStatus?.(status); }, [status, onStatus]);
   const pill = !status ? ['Checking', ''] : !status.connected ? ['Not connected', ''] : status.running ? ['Connected', 'status-ok'] : ['Installed', ''];
   return <section className="panel claude-card" id="claude" aria-labelledby="claude-card-title">
     <header>
@@ -90,9 +92,9 @@ export function ClaudeCard() {
       {downloaded && <p className="form-success" role="status">{EXTENSION_FILE} is in your Downloads folder. Open it, then click Install in Claude. This card changes to Connected when Claude starts ObairGo.</p>}
       <p className="caption muted">Needs the Claude Desktop app on this computer; claude.ai in a browser cannot reach it. What Claude reads through ObairGo becomes part of your Claude chat. Claude asks before ObairGo saves anything, unless you allow it always.</p>
     </>}
-    <div className="claude-apify">
+    {!compact && <div className="claude-apify">
       <div><strong>Search job boards in Claude</strong><small>Add Apify’s own connector in Claude with your Apify account. Claude saves the jobs you pick into ObairGo.</small></div>
       <a className="button button-secondary" href={APIFY_IN_CLAUDE} target="_blank" rel="noopener noreferrer"><Icon name="claude-imgIconExternal" themed={false}/>Add Apify in Claude</a>
-    </div>
+    </div>}
   </section>;
 }

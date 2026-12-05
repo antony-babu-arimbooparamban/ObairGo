@@ -12,7 +12,7 @@ import { Dialog } from '../ui/dialog';
 import { ClaudeCard } from './claude-card';
 
 // Provider status, task models and usage come from the local server. API keys never come back to the browser.
-function useAi(enabled = true) {
+export function useAi(enabled = true) {
   const [ai, setAi] = useState(null);
   const [usage, setUsage] = useState(null);
   const [error, setError] = useState('');

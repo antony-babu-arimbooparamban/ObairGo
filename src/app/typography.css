@@ -12,9 +12,9 @@
 body { font:var(--type-body); }
 h1, .page-heading h1, .jobs-header h1, .hero-copy h1, .welcome-content h1,
 .setup-connect-layout h1, .setup-upload-layout h1 { font:var(--type-page-title); letter-spacing:normal; }
-h2, .home-section-heading h2, .home-connectors h2, .open-source-panel h2 { font:var(--type-section-title); letter-spacing:normal; }
+h2, .home-section-heading h2, .open-source-panel h2 { font:var(--type-section-title); letter-spacing:normal; }
 h3, .panel-heading h2, .quick-add-copy h2, .job-detail-heading h2,
-.feature-card h3, .feature-small h3, .how-steps h3,
+.feature-card h3, .feature-small h3, .how-steps h3, .what-cards h3, .ai-ways h3, .question-grid h3,
 .document-paper h2 { font:var(--type-card-title); letter-spacing:normal; }
 .hero-copy > p, .welcome-content > p:not(.caption), .home-section-heading p,
 .setup-connect-layout > section > p, .setup-upload-layout > section > p,
@@ -29,7 +29,7 @@ h3, .panel-heading h2, .quick-add-copy h2, .job-detail-heading h2,
 .job-title-button small, .setup-header nav > a, .setup-header > a:last-child,
 .source-badge, .keyword-chip, .ai-label, .connection-status,
 .site-footer > div, .site-footer > div > p, .site-footer > div > a,
-.footer-note, .home-preview-note, .welcome-content > .caption { font:var(--type-small); }
+.footer-note, .welcome-content > .caption { font:var(--type-small); }
 label, .stack-form label, .editor-controls label, .provider-card > label,
 .database-controls label, .profile-field, .email-layout .editor-primary label,
 .form-grid label, .metric-label, .stage-badge, .overline, .hero-eyebrow { font:var(--type-label); }
