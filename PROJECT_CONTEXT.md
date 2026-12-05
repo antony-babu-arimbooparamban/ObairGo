@@ -4,7 +4,7 @@
 >
 > **Rule:** update this file after every meaningful change (a decision, an answer from the owner, a design or code milestone) and commit it with that change.
 
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-05
 
 ---
 
@@ -14,7 +14,7 @@
 | --- | --- |
 | **Stage** | Frontend done; backend foundation done; **resume upload and AI parsing done** (2026-12-04): PDF/DOCX into GridFS, the reading model fills a structured profile, AI suggestions only for headline/summary/skill groups, per-section compare on re-upload, summary rewrite. Design ~95%, frontend UI ~92%, backend ~50% (not yet: job match, generation, Apify); whole product roughly 60%. |
 | **Working on** | Resume parsing (D44–D51) finished and committed. Waiting for the owner to try it with a real key. |
-| **Next** | Job match and generation (D25–D28) → Apify (D29–D32). Ask the owner's questions for job match first. |
+| **Next** | All OpenAI and Anthropic models with automatic cheapest choice (D53, questions first) → job match and generation (D25–D28) → Apify (D29–D32) → MCP connector last (D52). |
 | **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, all work committed, not pushed anywhere; public only when the whole project is complete, D34). **Node.js 22** (`.nvmrc`; run `nvm use`). |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
 
@@ -150,6 +150,13 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | D49 | **New profile fields:** total experience, current CTC, expected CTC and preferred locations. CTC never appears in a generated resume. Date of birth, gender, marital status and photos are not stored; the parser skips them. | Q46 → A. |
 | D50 | **"Rewrite with AI" for the summary** is built in this phase, using the writing model, with the cost shown first and accept/reject. | Q47 → A. |
 | D51 | **Defaults the owner accepted:** 10 MB file limit; DOCX read with `mammoth`; the same file is never paid for twice (the parse result is reused); without an AI key the file is still saved and details can be entered by hand; one master resume, so a new upload replaces the old file (D24). | Listed with the round 4 questions; no objection. |
+
+**Owner decisions, 2026-12-05.**
+
+| # | Decision | Notes |
+| --- | --- | --- |
+| D52 | **An MCP connector for users without an API key, built last.** ChatGPT Plus/Pro and Claude Free/Pro plans do not include API access (only Claude Max, Ultra and Team include monthly API credits). So ObairGo will become an MCP connector that the Claude Desktop app or the ChatGPT app can use, letting the user's chat subscription do the AI work. **Build it after every other feature.** Check each app's plan limits for custom connectors and ask the owner's questions before building. | Chosen over copy-paste mode, free API tiers or local models, and API key only. Keeps the round 3 wish (Q7) that Free, Plus and Pro users can use ObairGo. |
+| D53 | **Support every OpenAI and Anthropic text model the key can use, and pick the cheapest suitable one automatically.** Details are being asked (round 5) before building. | Owner request, 2026-12-05. |
 
 ---
 
@@ -321,6 +328,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-04 | **Round 3 + backend phase 1.** Owner chose the backend next and answered 8 questions → D35–D43. Built: MongoDB data layer (`src/lib/server/store.js`) and API routes under `src/app/api/`; AES-256-GCM key storage with an auto-created `OBAIRGO_SECRET_KEY`; key test that lists models (saved only after it works); per-task models with Haiku 5.5 / Opus 5.5 defaults; an AI task runner that records token usage and estimated cost; Connectors rebuilt with provider cards, "Models for each task" and "Usage and limits"; "Start MongoDB" screen; one-time browser migration; unsaved changes sent with keepalive when a page closes. API accepts only localhost, same-origin JSON requests. Node 22. 30 unit tests (MongoDB tests use throw-away `obairgo_test_*` databases) and the browser check (own server, throw-away `obairgo_e2e_*` database) pass; production build passes. |
 | 2026-12-04 | **Round 4: resume parsing questions** answered → D44–D51 (structured profile, AI suggestions only for headline/summary/skill groups, automatic parsing with the cost shown first, per-section compare on re-upload, PDF sent to the AI, CTC and preferred-location fields, summary rewrite, accepted defaults). |
 | 2026-12-04 | **Resume upload and parsing built (D44–D51).** Figma first (IDs in §8), then code. Upload goes to GridFS (`resumeFiles`), the same file is never stored or paid for twice, a new file replaces the old one. Text is extracted locally (pdfjs for PDF, mammoth for DOCX). The reading model gets the PDF itself (or the text for DOCX / models without PDF input) and answers with a strict JSON schema; facts are copied, only headline, summary and skill groups may be AI suggestions. Upload step shows the cost first and a 5-step reading card; Profile page rebuilt with entries, chips, Job preferences (CTC never in a generated resume), "Rewrite with AI" with accept/reject, and a per-section compare dialog ("Keep mine" by default). Without a key the file is kept and details are entered by hand. Build, 41 unit tests and the browser check pass; checked in the browser at 1440 px and 375 px, Light and Dark, with fictional resumes and a simulated reading (no paid API call). |
+| 2026-12-05 | **Owner decisions D52–D53.** Chat plans (ChatGPT Plus/Pro, Claude Free/Pro) don't include API access, so an MCP connector for keyless users will be built last (D52). Next: support every OpenAI and Anthropic model and pick the cheapest suitable one automatically (D53); round 5 questions before building. |
 
 ---
 
@@ -417,12 +425,14 @@ Next.js App Router, JavaScript and CSS cover Home, Dashboard, Jobs, Applications
 
 ## 11. Next steps
 
-As of 2026-12-04, after resume parsing. The owner confirms the order.
+As of 2026-12-05, after resume parsing. The owner confirms the order.
 
 1. **Owner check:** upload a real resume with a connected key and report anything the reading got wrong.
-2. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation with the writing model, DOCX + PDF export (D28).
-3. **Apify:** research which job-board actors work (D30), let the owner pick (Q32), then search by API token (D29) in the candidate's city (D31), 25 results (D32). The Apify token gets the same encrypted storage as AI keys.
-4. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33). Do not push or publish without explicit instruction.
+2. **All models (D53):** every OpenAI and Anthropic text model the key can use, cheapest suitable one chosen automatically. Round 5 questions first.
+3. **Jobs:** link fetch with the fallback chain (D25), AI keyword extraction, weighted match formula (D26), 85% target (D27), ATS resume / cover letter / email generation with the writing model, DOCX + PDF export (D28).
+4. **Apify:** research which job-board actors work (D30), let the owner pick (Q32), then search by API token (D29) in the candidate's city (D31), 25 results (D32). The Apify token gets the same encrypted storage as AI keys.
+5. **MCP connector (D52), last:** so Free, Plus and Pro chat-plan users can use ObairGo without an API key.
+6. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33). Do not push or publish without explicit instruction.
 
 ---
 
