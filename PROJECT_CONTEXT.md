@@ -156,7 +156,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | # | Decision | Notes |
 | --- | --- | --- |
 | D52 | **An MCP connector for users without an API key, built last.** ChatGPT Plus/Pro and Claude Free/Pro plans do not include API access (only Claude Max, Ultra and Team include monthly API credits). So ObairGo will become an MCP connector that the Claude Desktop app or the ChatGPT app can use, letting the user's chat subscription do the AI work. **Build it after every other feature.** Check each app's plan limits for custom connectors and ask the owner's questions before building. | Chosen over copy-paste mode, free API tiers or local models, and API key only. Keeps the round 3 wish (Q7) that Free, Plus and Pro users can use ObairGo. |
-| D53 | **Support every OpenAI and Anthropic text model the key can use, and pick the cheapest suitable one automatically.** Details are being asked (round 5) before building. | Owner request, 2026-12-05. |
+| D53 | **Support every OpenAI and Anthropic text model the key can use, and pick the cheapest suitable one automatically.** Details are being asked (round 5, Q48–Q55 in §10) before building. Owner chose to build D53 first (2026-12-05). | Owner request, 2026-12-05. |
 
 ---
 
@@ -409,6 +409,14 @@ Asked to the owner as questions 1–8 before the backend; recorded here as Q33�
 | # | Question |
 | --- | --- |
 | Q32 | Which extra job sites to add, from the Apify actor list Claude will research (D30). |
+| Q48 | D53 prices: (A ⭐) built-in prices for both providers, refreshed from a public open-source price list (e.g. LiteLLM's) when online, user can override; (B) built-in only, updated with each ObairGo release; (C) OpenAI prices typed by the user, as now. |
+| Q49 | What "cheapest" means per task: (A ⭐) reading = cheapest model that reads PDFs and returns JSON, writing = cheapest of the good-quality tier; (B) cheapest for both; (C) reading cheapest, writing strongest (D38 as now). |
+| Q50 | Both providers connected: (A ⭐) pick the cheapest across both, and switch to the other provider when one fails with no credit or a missing permission; (B) user picks a provider, cheapest inside it. |
+| Q51 | Which models to list: (A ⭐) every text model that works with ObairGo, dated snapshots folded under the main name, "Show all models" option; (B) everything the key can see. |
+| Q52 | Automatic or manual: (A ⭐) "Automatic (cheapest)" by default per task, manual choice kept until set back; (B) automatic only; (C) manual only, cheapest marked "recommended". |
+| Q53 | A cheaper model appears (lists and prices checked once a day): (A ⭐) Automatic switches and shows a short notice; (B) ask before switching. |
+| Q54 | Check a model works before using it: (A ⭐) a tiny test request (under $0.0001) when Automatic picks a model, next cheapest on failure; (B) no test, switch only when real work fails. |
+| Q55 | Figma first: (A ⭐) design the "Models for each task" changes in Figma, then code; (B) code directly, update Figma after. |
 
 ---
 
