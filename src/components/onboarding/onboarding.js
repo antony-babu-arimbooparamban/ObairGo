@@ -19,7 +19,7 @@ function UploadStep() {
   const { state, ready, notify } = useWorkspace(); const router = useRouter(); const inputRef = useRef(null);
   const { view, setView, reload } = useResumeView();
   const [drag, setDrag] = useState(false);
-  const reader = useResumeReader({ onRead: result => { setView(v => ({ ...v, draft: result.draft })); reload(); } });
+  const reader = useResumeReader({ onRead: result => { setView(v => ({ ...v, draft: result.draft })); reload(); }, onFail: reload });
   const resume = state.resume; const draft = view?.draft || null;
   // No API reading available: Claude can read the uploaded resume instead (D82).
   const claude = useResumeInClaude({ resume, reload, onDone: () => notify('Claude read your resume. Check the fields, then review your profile.') });
@@ -38,7 +38,7 @@ function UploadStep() {
     </div>
     {reader.error && reader.phase !== 'no-ai' && <p className="form-error" role="alert">{reader.error}</p>}
     {resume && <div className="resume-file"><Icon name="onboarding-upload-imgIconFile" size={20} themed={false}/><div><strong>{resume.name}</strong><span className="caption muted">{resumeMeta(resume)}</span></div><span className="connection-status status-ok">Uploaded</span><button type="button" className="text-button" onClick={() => inputRef.current.click()} disabled={reader.busy}>Replace</button></div>}
-    {inClaude ? <ClaudeReadBox claude={claude}/> : <CostNote reading={view?.reading} problem={view?.readingProblem} connectHref="/onboarding/connect"/>}
+    {inClaude ? <ClaudeReadBox claude={claude} problem={view.readingProblem}/> : <CostNote reading={view?.reading} problem={view?.readingProblem} connectHref="/onboarding/connect"/>}
   </section>
   <Card className="reading-panel">
     <ReadingSteps resume={resume} phase={reader.phase} draft={preview} reading={view?.reading} needsYou={needsYou} waitingForClaude={claude.waiting}/>

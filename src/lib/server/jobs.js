@@ -33,7 +33,9 @@ export async function jobCosts(db) {
     ...['all', 'resume', 'letter', 'email'].map(kind => taskPreview(db, 'write', typicalSizes[kind])),
   ]);
   const [reading, writing] = await Promise.all([page ? null : taskProblem(db, 'parse'), all ? null : taskProblem(db, 'write')]);
-  return { page, analyze, generate: all ? { all, resume, letter, email } : null, readingProblem: reading?.message || null, writingProblem: writing?.message || null };
+  return { page, analyze, generate: all ? { all, resume, letter, email } : null, readingProblem: reading?.message || null, writingProblem: writing?.message || null,
+    // 'none' (no API key), 'blocked' (no credit or permission) or 'unsuitable': the UI says why Claude does the work (D84).
+    readingReason: reading?.reason || null, writingReason: writing?.reason || null };
 }
 
 function cleanJob(raw, { needDescription = true } = {}) {

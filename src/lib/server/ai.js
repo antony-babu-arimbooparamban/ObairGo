@@ -16,6 +16,7 @@ const PRICE_LIST = 'price-list';
 const DAY = 24 * 60 * 60 * 1000;
 // Errors that belong to the account, not to one model.
 const ACCOUNT_CODES = new Set(['billing', 'permission', 'auth']);
+export const isAccountProblem = code => ACCOUNT_CODES.has(code);
 const isProvider = id => providerIds.includes(id);
 const keyOf = choice => `${choice.provider}/${choice.model}`;
 

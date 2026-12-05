@@ -10,6 +10,7 @@ const { ProviderError } = await import('../src/lib/server/ai-providers.js');
 const { parseResume, resumeView, saveResumeFile, settleDraft } = await import('../src/lib/server/resume.js');
 const { rewriteSummary } = await import('../src/lib/server/profile-ai.js');
 const { loadWorkspace } = await import('../src/lib/server/store.js');
+const { jobCosts } = await import('../src/lib/server/jobs.js');
 
 // Fictional resume. The fake provider answers like a model would, without any network call.
 const lines = ['Anjali Menon', 'anjali@portfolio.example', 'Frontend Engineer, Northbank Studio, 06/2022 - Present', 'Skills: React, CSS, Jest'];
@@ -23,12 +24,14 @@ const answer = {
 const goodKey = 'sk-ant-api-test-key-0000000000abcd';
 const calls = [];
 let rejectFiles = false;
+let noCredit = false;
 const fake = {
   anthropic: {
     async listModels() { return [{ id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', effort: true, pdf: true, json: true }, { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', effort: true, pdf: true, json: true }]; },
     async countTokens() { return 1000; },
     async generate(key, request) {
       calls.push(request);
+      if (noCredit) throw new ProviderError('Your Anthropic account has no API credit. Add credit in the Anthropic billing page.', 'billing');
       if (rejectFiles && request.file) throw new ProviderError('Anthropic could not process this request with the chosen model (400).', 'bad-request');
       const text = request.system.includes('professional summary') ? 'Frontend engineer who builds accessible React interfaces.' : JSON.stringify(answer);
       return { text, model: request.model, truncated: false, usage: { inputTokens: 6000, outputTokens: 2000, cacheWriteTokens: 0, cacheReadTokens: 0 } };
@@ -118,4 +121,23 @@ test('the summary rewrite uses the writing model and sends no contact details or
   assert.equal(calls[0].model, 'claude-opus-5-5');
   assert.ok(!/anjali@|9 LPA/.test(calls[0].prompt));
   await assert.rejects(rewriteSummary(db, { name: 'Anjali Menon' }, { adapters: fake }), /experience or skills/);
+});
+
+test('a key with no API credit stops the reading as "no AI", not as a failed resume, so Claude can read it (D84)', async t => {
+  if (!handle) return t.skip('MongoDB is not running');
+  const { db } = handle;
+  await saveResumeFile(db, { name: 'Anjali_Menon_Resume_v3.pdf', bytes: makePdf([...lines, 'Projects: Design tokens']) });
+  noCredit = true;
+  try {
+    await assert.rejects(parseResume(db, { adapters: fake }), err => err.code === 'billing' && /no API credit/.test(err.message));
+    const record = await db.collection('resume').findOne();
+    assert.equal(record.parse.status, 'no-ai', 'the resume itself is fine');
+    assert.equal(record.parse.code, 'billing');
+    const view = await resumeView(db);
+    assert.equal(view.reading, null);
+    assert.match(view.readingProblem, /^No AI model can run right now\. Your Anthropic account has no API credit/);
+    await assert.rejects(parseResume(db, { adapters: fake }), err => err.code === 'ai-unavailable', 'the next try does not call the provider again');
+    const costs = await jobCosts(db);
+    assert.deepEqual([costs.analyze, costs.generate, costs.readingReason, costs.writingReason], [null, null, 'blocked', 'blocked'], 'the job pages offer Claude and say why');
+  } finally { noCredit = false; }
 });

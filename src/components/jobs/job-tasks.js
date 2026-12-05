@@ -26,13 +26,21 @@ export const about = preview => (preview && Number.isFinite(preview.costUsd) ? `
 export const limitNote = limit => (limit?.level === 'over' ? ` You are over your monthly limit (${limit.percent}%).` : limit?.level === 'near' ? ` You have used ${limit.percent}% of your monthly limit.` : '');
 const spent = (what, result) => `${what} for about ${formatEstimate(result.costUsd) || 'an unknown cost'}.${limitNote(result.limit)}`;
 
+// A request that found no model, or an account with no credit or a missing permission, changes what the job pages
+// offer: they read the costs again and show "Do this in Claude" without a reload (D84).
+const AI_CHANGED = 'obairgo:ai-changed';
+const NO_AI_CODES = new Set(['no-model', 'billing', 'permission', 'auth']);
+function noticeAiProblem(err) { if (NO_AI_CODES.has(err?.code)) window.dispatchEvent(new Event(AI_CHANGED)); }
+
 // What each action costs with the models chosen now. Nothing is sent to the AI.
 export function useJobCosts() {
   const [costs, setCosts] = useState(null);
   useEffect(() => {
     let live = true;
-    api('/api/jobs').then(value => { if (live) setCosts(value); }).catch(err => { if (live) setCosts({ error: err.message }); });
-    return () => { live = false; };
+    const load = () => api('/api/jobs').then(value => { if (live) setCosts(value); }).catch(err => { if (live) setCosts(current => current || { error: err.message }); });
+    load();
+    window.addEventListener(AI_CHANGED, load);
+    return () => { live = false; window.removeEventListener(AI_CHANGED, load); };
   }, []);
   return costs;
 }
@@ -44,7 +52,7 @@ export function analyzeJob({ job, update, notify }) {
       update(state => setJobAnalysis(state, job.id, result.analysis, new Date().toISOString()));
       notify(spent('Job analyzed', result));
       return result;
-    } catch (err) { notify(err.message); return null; }
+    } catch (err) { notify(err.message); noticeAiProblem(err); return null; }
   });
 }
 
@@ -61,7 +69,7 @@ export function generateDocuments({ job, which, tone, length, update, notify }) 
       const missing = result.missing?.length ? ` The AI did not return: ${result.missing.map(kind => names[kind].toLowerCase()).join(', ')}. Try that one again.` : '';
       notify(spent(which.length > 1 ? 'Files written' : `${names[which[0]]} rewritten`, result) + missing);
       return { ...result, ids };
-    } catch (err) { notify(err.message); return null; }
+    } catch (err) { notify(err.message); noticeAiProblem(err); return null; }
   });
 }
 export const isGenerating = (runningMap, jobId, kind) => runningMap.has(`generate:${jobId}`) || (kind ? runningMap.has(`generate:${jobId}:${kind}`) : [...runningMap.keys()].some(key => key.startsWith(`generate:${jobId}:`)));

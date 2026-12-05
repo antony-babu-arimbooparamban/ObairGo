@@ -6,7 +6,7 @@ import { Card, Notice } from '../ui/page-parts';
 import { importanceLabels, importanceWeights } from '@/lib/job-match';
 import { addProfileSkill, keepKeywordForJob, setJobTarget, setKeywordConfirmed } from '@/lib/workspace';
 import { about } from './job-tasks';
-import { ClaudeButton, useDoInClaude } from '../claude/do-in-claude';
+import { ClaudeButton, claudeWhy, keyCannotRun, useDoInClaude } from '../claude/do-in-claude';
 import { claudeMessage } from '@/lib/claude-connector';
 
 // The job's match (D65–D67): the ring and target, the keyword table with where each keyword was found,
@@ -17,7 +17,7 @@ const when = at => { const time = Date.parse(at); return Number.isNaN(time) ? ''
 export function MatchCard({ job, match, analyzing, costs, onAnalyze, update }) {
   const preview = costs?.analyze;
   const analyzed = Boolean(job.analysis);
-  // No reading model (no API key): Claude does it (D80).
+  // No reading model (no API key, or a key that cannot run now): Claude does it (D80, D84).
   const inClaude = Boolean(costs) && !preview;
   const claude = useDoInClaude(job.analysis?.at);
   const gap = analyzed && match?.percent !== null ? job.target - match.percent : null;
@@ -28,7 +28,7 @@ export function MatchCard({ job, match, analyzing, costs, onAnalyze, update }) {
       {analyzing ? <p className="reading-state" role="status"><span className="spinner" aria-hidden="true" />Reading keywords from the job post…</p>
         : !analyzed ? inClaude ? <ClaudeButton onClick={() => claude.start(claudeMessage('analyze', job))}/> : <Button variant="ai" icon="imgIconSparkles1" onClick={onAnalyze} disabled={!preview} title={preview ? undefined : costs?.readingProblem || 'Connect an AI provider in Connectors to analyze jobs.'}>Analyze{about(preview) ? ` · ${about(preview)}` : ''}</Button>
           : gap !== null && <span className={gap <= 0 ? 'keyword-chip matched' : 'ai-label'}>{gap <= 0 ? 'At or above your target' : `${gap}% below your target`}</span>}
-      <p className="caption muted">{!analyzed && inClaude ? 'No API key here, so Claude does it: ObairGo copies a short message for this job and opens Claude. The match appears here when Claude saves it.' : !analyzed ? `${preview?.name || 'Your reading model'} lists the job’s keywords; ObairGo checks your profile for them. Checking again after you edit your profile is free.` : `Checked against your profile as it is now. Keywords read ${when(job.analysis.at)}${job.analysis.model ? ` by ${job.analysis.model}` : ''}.`}</p>
+      <p className="caption muted">{!analyzed && inClaude ? `${claudeWhy(keyCannotRun(costs?.readingReason))} does it: ObairGo copies a short message for this job and opens Claude. The match appears here when Claude saves it.` : !analyzed ? `${preview?.name || 'Your reading model'} lists the job’s keywords; ObairGo checks your profile for them. Checking again after you edit your profile is free.` : `Checked against your profile as it is now. Keywords read ${when(job.analysis.at)}${job.analysis.model ? ` by ${job.analysis.model}` : ''}.`}</p>
       {analyzed && !analyzing && preview && <button type="button" className="text-button" onClick={onAnalyze}>Read keywords again · {about(preview)}</button>}
       {analyzed && inClaude && <button type="button" className="text-button" onClick={() => claude.start(claudeMessage('analyze', job))}>Read keywords again in Claude</button>}
       {claude.panel}

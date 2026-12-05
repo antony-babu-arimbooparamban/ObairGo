@@ -7,7 +7,7 @@ import { api } from '@/lib/api-client';
 import { claudeMessage } from '@/lib/claude-connector';
 import { useWorkspace } from '../workspace-provider';
 import { Icon } from '../ui/icon';
-import { ClaudeButton, useDoInClaude } from '../claude/do-in-claude';
+import { ClaudeButton, claudeWhy, useDoInClaude } from '../claude/do-in-claude';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -24,8 +24,12 @@ export function useResumeView() {
   return { view, setView, reload };
 }
 
-// Upload, then read with the reading model straight away (D46). `onRead` receives { draft, resume, reused }.
-export function useResumeReader({ onRead } = {}) {
+// Errors that mean no API model can read now, not that the resume is wrong: Claude can read it instead (D82, D84).
+const NO_AI_CODES = new Set(['no-model', 'ai-unavailable', 'billing', 'permission', 'auth']);
+
+// Upload, then read with the reading model straight away (D46). `onRead` receives { draft, resume, reused };
+// `onFail` runs after a reading that did not happen, so the page can offer Claude at once.
+export function useResumeReader({ onRead, onFail } = {}) {
   const { adopt, notify } = useWorkspace();
   const [phase, setPhase] = useState('idle'); // idle → uploading → reading → done, or failed / no-ai
   const [error, setError] = useState('');
@@ -41,7 +45,8 @@ export function useResumeReader({ onRead } = {}) {
       return result;
     } catch (err) {
       try { adopt({ resume: (await api('/api/resume')).resume }); } catch { /* The status stays as it was. */ }
-      setError(err.message); setPhase(err.code === 'no-model' ? 'no-ai' : 'failed');
+      setError(err.message); setPhase(NO_AI_CODES.has(err.code) ? 'no-ai' : 'failed');
+      onFail?.(err);
       return null;
     }
   }
@@ -89,12 +94,15 @@ export function useResumeInClaude({ resume, reload, onDone }) {
   return { start, panel: claude.panel, waiting };
 }
 
-// The box on the upload step and the Profile resume card (Figma 101:7135).
-export function ClaudeReadBox({ claude }) {
+// The box on the upload step and the Profile resume card (Figma 101:7135). `problem` is why a saved API key cannot
+// read now (no credit, a missing permission); the box then says so in one line (D84).
+export function ClaudeReadBox({ claude, problem = null }) {
+  const reason = problem ? problem.replace(/^No AI model can run right now\.\s*/, '') : '';
   return <>
     <div className="claude-read-box">
-      <p className="claude-read-title"><Icon name="jobs-match-imgIconSparkles" size={18} themed={false}/>No API key here, so Claude reads it</p>
+      <p className="claude-read-title"><Icon name="jobs-match-imgIconSparkles" size={18} themed={false}/>{claudeWhy(Boolean(problem))} reads it</p>
       <p>Claude reads your resume through ObairGo with the same rules: facts copied exactly, nothing added. Claude does not see your email or phone; ObairGo fills them in from the file.</p>
+      {reason && <p className="caption muted">{reason} Reading in Claude uses your Claude plan instead.</p>}
       <ClaudeButton onClick={claude.start} disabled={claude.waiting}>{claude.waiting ? 'Waiting for Claude…' : 'Read it in Claude'}</ClaudeButton>
     </div>
     {claude.panel}
@@ -114,7 +122,7 @@ export function CostNote({ reading, problem = null, connectHref = '/connectors',
   return <p className={`cost-note ${className}`}><Icon name="imgIconSparkles2" size={14}/>{reading
     ? <span>Reading uses {reading.name}{reading.costUsd !== null ? ` and costs about ${formatEstimate(reading.costUsd)}` : ''}. You can change the model in Connectors.</span>
     : problem
-      ? <span>{problem} You can still upload your resume and enter your details by hand. <Link href="/connectors">Open Connectors</Link></span>
+      ? <span>{problem} Upload your resume and Claude can read it instead, or enter your details by hand. <Link href="/connectors">Open Connectors</Link></span>
       : <span>No API key? Upload your resume and Claude can read it for you, or enter your details by hand. <Link href={connectHref}>Connect AI</Link></span>}</p>;
 }
 
@@ -134,7 +142,7 @@ export function ReadingSteps({ resume, phase, draft, reading, needsYou = 0, wait
     { title: 'Upload file', detail: resume ? resumeMeta(resume) : 'PDF or DOCX, up to 10 MB', state: resume ? 'done' : phase === 'uploading' ? 'active' : 'waiting' },
     byClaude || waitingForClaude
       ? { title: 'Claude reads your resume', detail: read ? 'In your Claude chat · no API cost here' : 'Waiting for Claude. Paste the message into a new Claude chat.', state: read ? 'done' : 'active' }
-      : { title: 'AI reads your resume', detail: read ? `${model}${Number.isFinite(resume?.parse?.costUsd) ? ` · ${formatEstimate(resume.parse.costUsd)}` : ''}` : status === 'failed' || phase === 'failed' ? 'Could not read it. Try again.' : status === 'no-ai' || phase === 'no-ai' ? 'Connect AI to read it automatically' : reading ? `${reading.name} · about ${formatEstimate(reading.costUsd)}` : 'Needs a connected AI provider', state: read ? 'done' : phase === 'reading' ? 'active' : status === 'failed' || phase === 'failed' ? 'failed' : 'waiting' },
+      : { title: 'AI reads your resume', detail: read ? `${model}${Number.isFinite(resume?.parse?.costUsd) ? ` · ${formatEstimate(resume.parse.costUsd)}` : ''}` : status === 'failed' || phase === 'failed' ? 'Could not read it. Try again.' : status === 'no-ai' || phase === 'no-ai' ? 'Read it in Claude, or connect an API key' : reading ? `${reading.name} · about ${formatEstimate(reading.costUsd)}` : 'Needs a connected AI provider', state: read ? 'done' : phase === 'reading' ? 'active' : status === 'failed' || phase === 'failed' ? 'failed' : 'waiting' },
     { title: 'Fill your profile', detail: read ? `${counts.resume} fields from your resume${byClaude ? ' · email and phone by ObairGo' : ''}` : 'Contact, experience, education, skills and more', state: read ? 'done' : 'waiting' },
     { title: 'AI suggestions', detail: read ? counts.ai ? 'Headline, summary and skill groups. You approve them.' : 'No suggestions needed' : 'Headline, summary and skill groups', state: read ? 'done' : 'waiting', ai: true },
     { title: 'Ready for review', detail: read ? needsYou ? `${needsYou} field${needsYou === 1 ? '' : 's'} need you` : 'Everything is filled in' : 'Check every field before saving', state: read ? 'done' : 'waiting' },

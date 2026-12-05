@@ -119,10 +119,11 @@ try {
  // Resume (D46, D51): without a connected AI the file is still saved, and the details are entered by hand.
  await page.goto(base+'/onboarding/upload',{waitUntil:'networkidle'});
  await page.getByText('No API key? Upload your resume and Claude can read it for you').waitFor();
- await page.getByLabel('Choose resume').setInputFiles({name:'example-resume.pdf',mimeType:'application/pdf',buffer:makePdf(['Riya Example','riya@example.com','Frontend Engineer, Example Studio, 01/2023 - Present'])});
+ const exampleResume={name:'example-resume.pdf',mimeType:'application/pdf',buffer:makePdf(['Riya Example','riya@example.com','Frontend Engineer, Example Studio, 01/2023 - Present'])};
+ await page.getByLabel('Choose resume').setInputFiles(exampleResume);
  await page.locator('.resume-file').getByText('example-resume.pdf').waitFor();
  await page.locator('.reading-steps').getByText('PDF · 1 KB · 1 page').waitFor();
- await page.locator('.reading-steps').getByText('Connect AI to read it automatically').waitFor();
+ await page.locator('.reading-steps').getByText('Read it in Claude, or connect an API key').waitFor();
  assert.equal(await page.locator('.form-error').count(),0,'No AI is not an error');
  const resumeState=await page.evaluate(async()=>(await fetch('/api/resume').then(r=>r.json())).resume);
  assert.equal(resumeState.parse.status,'no-ai');assert.equal(resumeState.hasText,true);
@@ -132,6 +133,19 @@ try {
  await page.getByText('Connect ObairGo to Claude first').waitFor();
  if(server){
   const mongo=await new MongoClient('mongodb://127.0.0.1:27017').connect();
+  // D84: a saved key whose account has no API credit. The box says why Claude reads it, and nothing is shown as an error.
+  const savedKeys=mongo.db(dbName).collection('providers');
+  await savedKeys.insertOne({_id:'anthropic',key:'e2e-no-credit-placeholder',keyHint:'…0000',models:[],blocked:{code:'billing',message:'Your Anthropic account has no API credit. Add credit in the Anthropic billing page.',at:new Date()}});
+  await page.reload({waitUntil:'networkidle'});
+  const readBox=page.locator('.claude-read-box');
+  await readBox.getByText('Your API key can’t run right now, so Claude reads it').waitFor();
+  await readBox.getByText(/Anthropic account has no API credit\. .*Reading in Claude uses your Claude plan instead\./).waitFor();
+  await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/resume/parse')),page.getByLabel('Choose resume').setInputFiles(exampleResume)]);
+  await page.locator('.reading-steps').getByText('Read it in Claude, or connect an API key').waitFor();
+  await readBox.getByRole('button',{name:'Read it in Claude'}).waitFor();
+  assert.equal(await page.locator('.form-error').count(),0,'a key with no credit is not a resume error');
+  await page.screenshot({path:`${output}/onboarding-upload-no-credit-desktop.png`,fullPage:true});
+  await savedKeys.deleteOne({_id:'anthropic'});
   const claude=new Client({name:'claude-ai',version:'0.1.0'});const [a,b]=InMemoryTransport.createLinkedPair();
   await createObairgoServer({getDb:async()=>mongo.db(dbName),version:'0.1.0'}).connect(a);await claude.connect(b);
   const read=await claude.callTool({name:'read_resume',arguments:{}});

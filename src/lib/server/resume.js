@@ -3,7 +3,7 @@ import { GridFSBucket } from 'mongodb';
 import mammoth from 'mammoth';
 import { aiTasks } from '../ai-catalog.js';
 import { profileFromParsed, sanitizeProfile } from '../profile.js';
-import { runAiTask, taskPreview, taskProblem } from './ai.js';
+import { isAccountProblem, runAiTask, taskPreview, taskProblem } from './ai.js';
 import { HttpError } from './http.js';
 import { readJsonAnswer, resumeClaudeRules, resumePrompt, resumeSchema, resumeSystem, resumeTextPrompt } from './resume-prompt.js';
 
@@ -139,7 +139,9 @@ export async function parseResume(db, { adapters, now = new Date() } = {}) {
       : err;
     if (!(failure instanceof HttpError)) console.error('[ObairGo] Resume reading failed:', err);
     const message = failure instanceof HttpError ? failure.message : 'Reading failed on the local server.';
-    await col.updateOne({ _id: MASTER, hash: doc.hash }, { $set: { parse: { status: 'failed', at: now, error: message, code: failure?.code || '' } } });
+    // No credit or a missing permission is about the account, not this resume: Claude can read it instead (D84).
+    const status = isAccountProblem(failure?.code) ? 'no-ai' : 'failed';
+    await col.updateOne({ _id: MASTER, hash: doc.hash }, { $set: { parse: { status, at: now, error: message, code: failure?.code || '' } } });
     throw failure;
   }
 }

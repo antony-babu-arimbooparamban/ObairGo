@@ -45,6 +45,12 @@ export function useDoInClaude(resetKey) {
   return { start, panel };
 }
 
+// Why Claude does the work here (D84): no API key at all, or a saved key that cannot run now (no credit, a missing
+// permission). Pass true for the second; the words start a sentence such as "… so Claude reads it".
+export const claudeWhy = keyCannotRun => keyCannotRun ? 'Your API key can’t run right now, so Claude' : 'No API key here, so Claude';
+// A job cost's reason other than 'none' means a key is saved but cannot do the task.
+export const keyCannotRun = reason => Boolean(reason) && reason !== 'none';
+
 export function ClaudeButton({ onClick, children = 'Do this in Claude', ...props }) {
   return <Button variant="ai" icon="imgIconSparkles" onClick={onClick} {...props}>{children}</Button>;
 }

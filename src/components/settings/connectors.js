@@ -89,7 +89,8 @@ function AiProblems({ ai }) {
     const name = providers[p.id].name;
     const others = working.map(o => providers[o.id].name).join(' and ');
     const title = (blockedTitle[p.blocked.code] || (n => `${n} cannot be used right now`))(name);
-    const body = others ? `Automatic uses ${others} until this is fixed. ObairGo checks again tomorrow, or when you test the key.` : p.blocked.message;
+    // With no other working key, Claude Desktop still works with the person's Claude plan (D84).
+    const body = others ? `Automatic uses ${others} until this is fixed. ObairGo checks again tomorrow, or when you test the key.` : `${p.blocked.message} Meanwhile, ObairGo works in Claude Desktop with your Claude plan: see “Use ObairGo in Claude”.`;
     const link = p.blocked.code === 'billing' ? providers[p.id].billingUrl : providers[p.id].keysUrl;
     return <div className={`notice ${others ? 'notice-warning' : 'notice-danger'}`} key={p.id} role="status"><div><strong>{title}</strong><p>{body}</p><a className="notice-link" href={link} target="_blank" rel="noopener noreferrer">{p.blocked.code === 'billing' ? `${name} billing` : `${name} API keys`} <Icon name="connectors-imgIconExternal" size={12} themed={false}/></a></div></div>;
   });
