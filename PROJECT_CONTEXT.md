@@ -13,8 +13,8 @@
 | | |
 | --- | --- |
 | **Stage** | Frontend done; backend foundation done; **resume upload and AI parsing done** (2026-12-04): PDF/DOCX into GridFS, the reading model fills a structured profile, AI suggestions only for headline/summary/skill groups, per-section compare on re-upload, summary rewrite. **All OpenAI and Anthropic models with "Automatic (cheapest)" per task done** (2026-12-05, D53–D62). **Jobs done** (2026-12-05, D63–D73): read a job link (free with the page's job data, else the reading model), keyword analysis with the match worked out locally, "I have this", resume + cover letter + email written in one request, DOCX and PDF made on this computer. Design ~96%, frontend UI ~96%, backend ~78% (not yet: Apify search, MCP connector); whole product roughly 75%. |
-| **Working on** | MCP connector (D52), moved up by the owner on 2026-12-05: round 7 questions Q66–Q72 asked (§10), waiting for the answers before Figma and code. Jobs (D63–D73) is finished; the owner still needs to add API credit and try a real resume and job link. |
-| **Next** | MCP connector (D52, round 7) → Apify (D29–D32, Q32; may change with Q68) → before going public (D34). Owner check with API credit whenever they can. |
+| **Working on** | MCP connector (D52, moved up): round 7 answered (D74–D80). Next is Figma (the Connectors card and "Do this in Claude"), then the server, the install file, tests and docs. Jobs (D63–D73) is finished; the owner still needs to add API credit and try a real resume and job link. |
+| **Next** | MCP connector (D74–D80) → Apify for API-key users (D29–D32, Q32; chat users use Apify's own connector, D76) → before going public (D34). Owner check with API credit whenever they can. |
 | **Repo** | `/Users/work/self works/ObairGo` (git, branch `main`, all work committed, not pushed anywhere; public only when the whole project is complete, D34). **Node.js 22** (`.nvmrc`; run `nvm use`). |
 | **Figma** | https://www.figma.com/design/HJJKUUIRrCk6Wpf1u6iXbo (one page: "ObairGo") |
 
@@ -187,6 +187,18 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | D71 | **Editing:** the current text editor stays. UPPERCASE lines are section headings, lines starting with "•" are bullets; export reads that. Versions as now (latest 20). | Q64 → A. |
 | D72 | **Export:** DOCX and PDF made on this computer, A4, one single-column ATS template with a standard font (Arial in DOCX, a matching open font embedded in the PDF), plain headings, no tables, columns, icons or photo. File names like "Riya Example – Frontend Engineer – Northwind.pdf". The cover letter exports the same way; the email opens in the mail app and the user attaches the files. | Q65 → A. Details D28. |
 | D73 | **Defaults the owner accepted:** Figma first for the new parts; a recruiter email found in a post is shown for the user to confirm; target 85% editable per job (D27); the analysis is saved with the job and re-checked for free when the profile changes; job text goes only to the user's own AI provider. | Listed with the round 6 questions. |
+
+**Round 7 answers (owner, 2026-12-05): the MCP connector, moved up.** The owner asked to start the MCP connector (D52) now instead of last, for Claude and ChatGPT, with Apify loaded as its own connector, then answered "all a" (Q66–Q72). They also asked for a "Connect" link in ObairGo that sets it up directly (D79).
+
+| # | Decision | Notes |
+| --- | --- | --- |
+| D74 | **The ObairGo MCP runs as a Claude Desktop extension on this computer** (`.mcpb`): nothing exposed to the internet, it talks to the local MongoDB directly. claude.ai web/mobile and ChatGPT cannot use it; a remote version can come later. Built now, before Apify (D52 said last). | Q66 → A. Check which Claude plans get desktop extensions before release (custom connectors are on every plan, Free: one). |
+| D75 | **Claude first; ChatGPT later.** The server follows the MCP standard so ChatGPT can be added when OpenAI opens write tools to Plus/Pro (today: Business/Enterprise/Edu full, Pro read-only). ChatGPT users use an API key meanwhile. | Q67 → A. |
+| D76 | **Apify through Apify's own connector** (`mcp.apify.com`, the user's own Apify account): Claude searches with it and saves the jobs the user picks into ObairGo with ObairGo's "add job" tool. No Apify code in ObairGo for this; the built-in search for API-key users (D29) stays for later. | Q68 → A. |
+| D77 | **Tools for the full flow:** read the profile and jobs; read a job link (the same safe reader, the page's job data first); add a job; save the keyword analysis (ObairGo works out the match % itself, same formula); save the resume, letter and email as new versions; change a job's stage; make the DOCX/PDF into Downloads. Tools that change data are marked so Claude asks first; the profile is only read. | Q69 → A. |
+| D78 | **Same rules as with an API key:** ObairGo hands Claude its rules with each step (MCP prompts "Analyze this job" and "Write my application"): D66 keywords, D69 honesty, D70 lengths and tone, D71 format. Files saved this way are marked "Written in Claude". | Q70 → A. |
+| D79 | **"Connect ObairGo to Claude" button on Connectors:** it downloads `obairgo.mcpb` made for this computer; opening it (double-click or drag into Claude Desktop) shows Claude's own install window with ObairGo's tools; one click on Install. The card then shows "Connected" once Claude starts ObairGo, and when Claude last used it, plus a link to add Apify's connector. The extension runs ObairGo's code from the project folder, so ObairGo updates reach Claude without reinstalling (only a moved folder needs a new install). ObairGo does not edit Claude's settings files itself. | Q71 → A, plus the owner's "Connect" link wish. |
+| D80 | **Without an API key the web app keeps working** (dashboard, jobs, match %, editor, DOCX/PDF; Claude and the web app share the same local data). The AI buttons (Analyze, Generate documents) become **"Do this in Claude"**: ObairGo copies a short ready message for that job and opens Claude; when Claude finishes, the result shows in the dashboard by itself. ObairGo never uses a chat subscription from its own buttons (no API, MCP only lets Claude call ObairGo, a chat login in another app breaks the terms). | Q72 → A. |
 
 ---
 
@@ -369,6 +381,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-05 | **Round 6 answered (D63–D73), all A:** Jobs link fetch, analysis, generation and export. |
 | 2026-12-05 | **Jobs built (D63–D73).** Figma first (board `91:6648`, IDs in §8), then code. **Link:** opened on this computer with SSRF protection (http/https on ports 80/443 only, every address checked at connection time so a public name pointing to this computer or the local network is refused, at most 3 checked redirects, 15 s, 3 MB); schema.org JobPosting data is read for free, other pages go to the reading model with menus removed; LinkedIn's 999, 401/403/429/451 and sign-in pages ask for a pasted description; the person checks the details before saving. **Analysis:** "Save & analyze" and "Analyze" show the usual cost; only the job post is sent; the AI returns up to 25 keywords with other spellings and High/Medium/Low, years and degree, and a recruiter email (shown for the person to confirm). **Match:** worked out in the browser (`src/lib/job-match.js`): word-boundary search of the profile (Skills, Experience · company, Projects · name, Summary, Certifications, Education), weights 3/2/1, the formula line on the page, "I have this" with the asked-once "Add to profile / This job only", editable target, re-checked for free when the profile changes. **Files:** one writing request makes the ATS resume, cover letter and email (each can be rewritten alone with tone and length); only profile facts and ticked keywords; contact details and CTC are never sent, ObairGo adds the name and contact line; the tailored resume's own match is shown. **Export:** DOCX (docx, Arial) and PDF (pdfkit, Arimo embedded, Latin and extended Latin) made locally, A4, one column, name 20 pt, headings 10.5 pt with a rule, body 10 pt, 18 mm margins; the editor preview follows the same text rules (D71). Build, 65 unit tests (fake AI and fake pages, no paid call) and the browser check pass; a real fetch of example.com worked and localtest.me (a public name for 127.0.0.1) was refused. |
 | 2026-12-05 | **MCP moved up (D52).** The owner asked to start the MCP connector now, for Claude and ChatGPT, with Apify used through its own connector. Plan limits checked on the official help pages (§10, under the questions): Claude allows custom connectors on every plan (Free: one) and runs local extensions in Claude Desktop; ChatGPT allows write tools only on Business/Enterprise/Edu. Round 7 questions Q66–Q71 asked; Q72 added after the owner asked whether the web dashboard still works with the MCP (yes). |
+| 2026-12-05 | **Round 7 answered (D74–D80), all A:** Claude Desktop extension on this computer, Claude first and ChatGPT later, Apify through its own connector, the full tool flow with ObairGo's rules, a "Connect ObairGo to Claude" button, and "Do this in Claude" when there is no API key. |
 
 ---
 
@@ -473,23 +486,27 @@ The owner answered "all a".
 | Q64 | Editing? | A: current text editor, UPPERCASE headings, "•" bullets (D71) |
 | Q65 | Export? | A: local DOCX + PDF, A4, single column, Arial / matching open font (D72) |
 
+### Answered (2026-12-05, round 7: MCP connector)
+
+The owner answered "all a" and asked for a "Connect" link in ObairGo.
+
+| # | Question | Answer |
+| --- | --- | --- |
+| Q66 | Where the MCP runs? | A: Claude Desktop extension on this computer (D74) |
+| Q67 | ChatGPT? | A: Claude first, ChatGPT when OpenAI opens write tools to Plus/Pro (D75) |
+| Q68 | Apify? | A: Apify's own connector, saved into ObairGo with "add job" (D76) |
+| Q69 | What Claude can do? | A: the full flow, asks before changes, profile read-only (D77) |
+| Q70 | Same rules? | A: yes, through MCP prompts; "Written in Claude" (D78) |
+| Q71 | Install? | A: "Connect ObairGo to Claude" button, `.mcpb`, status on the card (D79) |
+| Q72 | Web app without a key? | A: everything works; AI buttons become "Do this in Claude" (D80) |
+
+Facts checked for round 7 (official help pages, 2026-12-05): **Claude** custom connectors (remote MCP) are on Free, Pro, Max, Ultra, Team and Enterprise, Free limited to one custom connector; they connect from Anthropic's cloud, so the server needs a public HTTPS address; sign-in by OAuth, API key or none. Claude Desktop also runs MCP servers and desktop extensions (`.mcpb`) on the user's own computer; those are not available in claude.ai web or cloud sessions. **ChatGPT** custom MCP: full (with write tools) only for Business and Enterprise/Edu on the web; Pro read/fetch only; Free, Go and Plus not listed; needs a public HTTPS address or a secure tunnel; OAuth or no sign-in. **Apify** has an official MCP server at `mcp.apify.com` (OAuth) and is listed in Claude's connector directory.
+
 ### Still open
 
 | # | Question |
 | --- | --- |
 | Q32 | Which extra job sites to add, from the Apify actor list Claude will research (D30). |
-| Q66 | Where the ObairGo MCP runs: (A ⭐) a Claude Desktop extension on this computer: one file to install, every Claude plan including Free, nothing exposed to the internet, talks to the local MongoDB directly; claude.ai web/mobile and ChatGPT cannot use it. (B) remote: ObairGo's own HTTPS address through a tunnel (for example Cloudflare Tunnel), so claude.ai web/mobile and ChatGPT can reach it; needs a sign-in, the computer must stay on, the data passes through the tunnel. (C) A now, B as the next step. |
-| Q67 | ChatGPT (today full MCP is Business/Enterprise/Edu only, Pro is read-only, Plus/Free cannot add one): (A ⭐) build for Claude now and keep the server to the MCP standard, so ChatGPT is added when OpenAI opens write tools to Plus/Pro; ChatGPT users use an API key meanwhile. (B) also build the remote version now for ChatGPT Business/Enterprise. (C) a read-only version for ChatGPT Pro: it reads the profile and job, writes in the chat, the user pastes the result into ObairGo. |
-| Q68 | Apify ("just load the Apify"): (A ⭐) chat users add Apify's own official connector (mcp.apify.com, their own Apify account); Claude searches with it and saves the jobs the user picks into ObairGo with ObairGo's "add job" tool; no Apify code in ObairGo for this; the built-in search for API-key users (D29) stays for later. (B) as A, and drop the built-in Apify search (D29): job search only through the chat. (C) ObairGo searches Apify itself with the user's Apify token (D29) and offers a "search jobs" tool in its own MCP, so one connector does everything. |
-| Q69 | What Claude can do through ObairGo: (A ⭐) the full flow: read the profile and jobs; read a job link (the same safe reader, the page's job data first); add a job; save the keyword analysis (ObairGo works out the match % itself, same formula); save the resume, letter and email as new versions; change a job's stage; make the DOCX/PDF into Downloads. Tools that change data are marked so Claude asks first; the profile is only read. (B) read and add jobs only; analysis and documents stay in the chat and the user copies them. |
-| Q70 | Same rules as with an API key: (A ⭐) ObairGo hands Claude its rules with each step (MCP prompts "Analyze this job" and "Write my application"): up to 25 keywords High/Medium/Low (D66), real profile facts only (D69), letter/email lengths and tone (D70), the resume text format (D71); files saved this way are marked "Written in Claude". (B) Claude writes freely; ObairGo only stores. |
-| Q71 | Install: (A ⭐) a "Use ObairGo in Claude (no API key)" card on Connectors: download `obairgo.mcpb`, double-click, Claude Desktop installs it; three short steps, a link to add the Apify connector, and when Claude last used ObairGo. (B) written steps only (edit `claude_desktop_config.json` by hand). |
-| Q72 | The ObairGo web app without an API key (the dashboard, jobs, match %, editor and DOCX/PDF all keep working; Claude and the web app share the same local data): (A ⭐) the AI buttons (Analyze, Generate documents) become "Do this in Claude": ObairGo copies a short ready message for that job and opens Claude; when Claude finishes, the result shows in the dashboard by itself. (B) the AI buttons are hidden and a note says to use Claude. (C) the buttons stay disabled with "Add an API key", as now. Note: ObairGo cannot use a Claude or ChatGPT chat subscription from its own buttons: the subscriptions have no API, MCP only lets Claude call ObairGo, and using a chat login from another app breaks their terms. |
-
-Facts checked for round 7 (official help pages, 2026-12-05): **Claude** custom connectors (remote MCP) are on Free, Pro, Max, Ultra, Team and Enterprise, Free limited to one custom connector; they connect from Anthropic's cloud, so the server needs a public HTTPS address; sign-in by OAuth, API key or none. Claude Desktop also runs MCP servers and desktop extensions (`.mcpb`) on the user's own computer; those are not available in claude.ai web or cloud sessions. **ChatGPT** custom MCP: full (with write tools) only for Business and Enterprise/Edu on the web; Pro read/fetch only; Free, Go and Plus not listed; needs a public HTTPS address or a secure tunnel; OAuth or no sign-in. **Apify** has an official MCP server at `mcp.apify.com` (OAuth) and is listed in Claude's connector directory.
-
-Defaults listed with round 7 (the owner may change them): Figma first for the Connectors card; the ObairGo app reloads its data when its window gets focus, so changes made in Claude show at once; no AI key is needed for the MCP path; tests with an in-memory MCP client and the MCP Inspector, then the owner tries it in Claude Desktop.
-
 
 ---
 
@@ -514,8 +531,8 @@ Next.js App Router, JavaScript and CSS cover Home, Dashboard, Jobs, Applications
 As of 2026-12-05, after Jobs (D63–D73). The owner confirms the order.
 
 1. **Owner check:** add API credit (Anthropic or OpenAI), upload a real resume and report anything the reading got wrong. Then add a real job by its link, analyze it, generate the three files and download the PDF and DOCX; report anything wrong. Look at Connectors → Models for each task: both tasks should say "Automatic".
-2. **MCP connector (D52), moved up by the owner on 2026-12-05:** round 7 questions (Q66–Q72) first, then Figma, then the server, install file, tests and docs. So chat-plan users can use ObairGo without an API key.
-3. **Apify:** research which job-board actors work (D30), let the owner pick (Q32), then search by API token (D29) in the candidate's city (D31), 25 results (D32). The Apify token gets the same encrypted storage as AI keys. Q68 may change this.
+2. **MCP connector (D74–D80), moved up by the owner on 2026-12-05:** Figma first (Connectors card, "Do this in Claude"), then the MCP server with the official MCP SDK, the `.mcpb` install file, the web app's live refresh, tests (in-memory MCP client, MCP Inspector) and docs; then the owner tries it in Claude Desktop. So chat-plan users can use ObairGo without an API key.
+3. **Apify for API-key users:** research which job-board actors work (D30), let the owner pick (Q32), then search by API token (D29) in the candidate's city (D31), 25 results (D32). The Apify token gets the same encrypted storage as AI keys. Chat users use Apify's own connector (D76).
 4. **Before going public (D34):** official Apache-2.0 LICENSE, README with local MongoDB install steps (D33), credit LiteLLM's MIT price list, docx (MIT), pdfkit (MIT) and the Arimo font (SIL OFL 1.1, from @fontsource/arimo). Do not push or publish without explicit instruction.
 
 ---
