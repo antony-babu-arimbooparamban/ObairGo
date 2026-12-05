@@ -59,7 +59,7 @@ Every route accepts only localhost `Host` headers (DNS rebinding protection), re
 
 ### API keys and AI (D18–D21, D36–D41)
 
-- **Encryption:** AES-256-GCM with a random IV and the provider id as associated data (`src/lib/server/secret.js`). The key is `OBAIRGO_SECRET_KEY`, created in `.env.local` (mode 600) by `src/instrumentation.js` on the first start. The browser only receives `••••` plus the last four characters.
+- **Encryption:** AES-256-GCM with a random IV and the provider id as associated data (`src/lib/server/secret.js`). The key is `OBAIRGO_SECRET_KEY`, created in `.env.local` (mode 600) on the first start by `src/instrumentation-node.js`, which `src/instrumentation.js` imports on Node.js only (Next.js also builds the instrumentation file for the Edge runtime). The browser only receives `••••` plus the last four characters.
 - **Key test:** a pasted key is tested by listing the provider's models (no tokens used). It is saved only if the test works. Errors are explained: wrong key, no API credit (with a note that chat plans do not include API use), missing permission, rate limit, no connection.
 - **Models (D19, D38, D39):** the lists come from the provider. Tasks: Reading and analysis (default `claude-haiku-5-5`) and Writing (default `claude-opus-5-5`). A choice falls back to the default if its provider is removed.
 - **Calls:** `src/lib/server/ai-providers.js` uses the official SDKs. Anthropic requests stream, send `effort` only to models that support it, and on Opus 5.5, Sonnet 5.5 and Fable use server-side fallbacks so a declined request is retried on the recommended model. OpenAI uses the Responses API.
