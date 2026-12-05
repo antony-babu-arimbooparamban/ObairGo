@@ -38,13 +38,15 @@ Open [Home](http://127.0.0.1:3000) or [Dashboard](http://127.0.0.1:3000/dashboar
 
 On the first start ObairGo creates `.env.local` with `OBAIRGO_SECRET_KEY`, the key that encrypts your API keys. Keep a copy of it: without it, saved API keys cannot be read and must be pasted again. The file is git-ignored.
 
-Implemented pages: Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. Navigation, manual job entry, search and filters, stage tracking, profile editing, document versions, TXT/JSON downloads, browser PDF printing and preferences work and are saved in MongoDB. A new workspace starts empty and opens onboarding; nothing is pre-filled. Data from an earlier browser-only version moves into the database once, automatically.
+Implemented pages: Home, Dashboard, Jobs, Applications, Connectors, Profile, Appearance, onboarding and resume/letter/email editors. Navigation, adding jobs by link or by hand, search and filters, stage tracking, profile editing, document versions, DOCX/PDF/TXT downloads and preferences work and are saved in MongoDB. A new workspace starts empty and opens onboarding; nothing is pre-filled. Data from an earlier browser-only version moves into the database once, automatically.
 
 Connectors: paste an OpenAI or Anthropic API key; ObairGo tests it by listing your models and saves it encrypted only if it works. Every text model your key can use is listed with its price. Each task (reading, writing) uses **Automatic (cheapest)** unless you pick a model: reading takes the cheapest model that reads PDFs and returns JSON, writing the cheapest good-quality model. A new choice is tested with a tiny request first; if one provider has no credit, Automatic uses the other. Model lists and prices are checked once a day, and you are told when a cheaper model takes over. Prices come from Anthropic's price list and LiteLLM's public price list (MIT licence); you can set your own price for any model. **Usage and limits** shows this month's estimated spend and lets you set a monthly limit that warns at 80%. API usage is billed by the provider and is separate from ChatGPT or Claude free, Plus and Pro plans.
 
 Resume: upload a PDF or DOCX (up to 10 MB). Your reading model reads the whole file (PDF pages are sent as they are, so layout and scanned pages are read too) and fills a structured profile: contact details, experience, education, projects, certifications, skills, languages and job preferences. Every value shows where it came from. The AI may only suggest a headline, a summary and skill groups, marked "AI suggestion"; it never invents employers, titles, dates, degrees or numbers. The usual cost is shown before you upload, and the same file is never paid for twice. Uploading a new resume later shows what changed per section, and your own edits stay unless you choose the new version. Without a connected AI the file is still kept and you enter your details by hand. Current and expected CTC are stored for application forms but never appear in a generated resume; date of birth, gender, marital status and photos are not stored.
 
-**Production build, 52 unit tests and the browser check (`npm run test:browser`) pass.** Job matching, AI generation and live board search are next. Exports contain your profile and application text.
+Jobs: paste a job link and ObairGo reads it on this computer (free when the page includes standard job data, otherwise your reading model reads it); you check the details before saving, and sites that block reading (LinkedIn, for example) ask you to paste the description. "Analyze" lists the job's keywords with their importance; ObairGo then shows where your profile has each one, the match (found weight ÷ total weight), and the years and degree asked for. Tick "I have this" for skills you really have. "Generate documents" writes an ATS resume, a cover letter and a recruiter email in one request, only from your profile's facts; each can be rewritten on its own, and the tailored resume's match is shown. Download the resume and letter as DOCX or PDF (A4, one column), made on this computer. The cost is shown on every AI button.
+
+**Production build, 65 unit tests and the browser check (`npm run test:browser`) pass.** Live job-board search is next. Exports contain your profile and application text.
 
 All 321 original Figma SVGs are present. Typography uses Inter throughout, in the app and in the Figma file; app page titles are 28 px. The Inter variable font and its OFL license are included locally. `npm run test:browser` starts its own server with a temporary database and removes it afterwards. See [implementation status and checks](docs/IMPLEMENTATION.md).
 
@@ -82,13 +84,13 @@ Job hunting means rewriting the same resume over and over, guessing which keywor
 - [x] Review and save the profile to local MongoDB
 
 ### Phase 2: Job match and tailored applications
-- [ ] Add a job by pasting its link, with a manual job-description fallback if the link cannot be read
-- [ ] Extract and rank ATS keywords from the job post
-- [ ] Show a resume-to-job alignment score, matched requirements and ranked missing keywords. The score does not predict hiring outcomes.
-- [ ] Generate an ATS-friendly resume for the job
-- [ ] Generate a cover letter and a recruiter email draft for the job
-- [ ] Show the recruiter email when the post has one
-- [ ] One place per job: match, files, stage (Saved → Applied → Interview → Offer → Rejected)
+- [x] Add a job by pasting its link, with a manual job-description fallback if the link cannot be read
+- [x] Extract and rank ATS keywords from the job post
+- [x] Show a resume-to-job alignment score, matched requirements and ranked missing keywords. The score does not predict hiring outcomes.
+- [x] Generate an ATS-friendly resume for the job
+- [x] Generate a cover letter and a recruiter email draft for the job
+- [x] Show the recruiter email when the post has one
+- [x] One place per job: match, files, stage (Saved → Applied → Interview → Offer → Rejected)
 - [ ] Job search via Apify MCP: LinkedIn, Indeed, Naukri, Google Jobs, Apna and more
 
 ## Design-first workflow
@@ -105,6 +107,7 @@ The complete editable design draft is ready for review: **17 core desktop screen
 | Database | MongoDB (local), official Node.js driver; resume files in GridFS |
 | AI | OpenAI and Anthropic APIs, with the user's own keys |
 | Resume text | pdf.js (PDF) and mammoth (DOCX), extracted locally |
+| Files | docx (DOCX) and pdfkit (PDF, Arimo font embedded), made locally |
 | Job search | Apify, via MCP |
 | Design | Figma |
 
@@ -123,4 +126,4 @@ ObairGo is being implemented one module at a time from its Figma design. Ideas, 
 
 Apache License 2.0. The license file will be added before the first public release.
 
-Model prices and model facts come in part from [LiteLLM](https://github.com/BerriAI/litellm)'s public price list (MIT licence).
+Model prices and model facts come in part from [LiteLLM](https://github.com/BerriAI/litellm)'s public price list (MIT licence). DOCX files are made with [docx](https://github.com/dolanmiu/docx) (MIT) and PDF files with [PDFKit](https://github.com/foliojs/pdfkit) (MIT), using the [Arimo](https://github.com/googlefonts/Arimo) font (SIL Open Font License 1.1, packaged by Fontsource).

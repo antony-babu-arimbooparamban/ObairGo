@@ -1,5 +1,6 @@
 import { stages } from './dashboard-data.js';
 import { normalizeJobUrl, readDrafts, validateDraft } from './job-drafts.js';
+import { DEFAULT_TARGET, refreshMatches, sanitizeAnalysis } from './job-match.js';
 import { blankProfile, sanitizeProfile } from './profile.js';
 
 export { emptyProfile, sanitizeProfile } from './profile.js';
@@ -35,10 +36,14 @@ export const MAX_DOCUMENTS = 200;
 // The resume is not one of them: the server owns it (uploaded file, reading status, draft).
 export const settingKeys = ['onboarded', 'profileSaved', 'preferences', 'servers'];
 
+// How a job was added: typed in, read from the page's standard job details, read by the AI, or pasted (D63).
+export const jobSources = ['manual', 'details', 'ai', 'paste', 'link'];
+const strings = (value, max) => Array.isArray(value) ? [...new Set(value.filter(s => typeof s === 'string' && s.trim()).map(s => s.trim().slice(0, 60)))].slice(0, max) : [];
+
 // Each sanitizer keeps only known fields, so secrets or design examples (sample: true) never load or save.
 export function sanitizeJob(j) {
   if (!j || j.sample === true || typeof j.id !== 'string' || !j.id || typeof j.role !== 'string' || typeof j.company !== 'string') return null;
-  return { id: text(j.id, 100), localDraft: j.localDraft === true, location: text(j.location, 160), workMode: text(j.workMode, 160), salary: text(j.salary, 160), email: text(j.email, 254), updated: text(j.updated, 100), files: 0, role: text(j.role, 160), company: text(j.company, 160), description: text(j.description), url: safeUrl(j.url), stage: stages.includes(j.stage) ? j.stage : 'Saved', match: Number.isFinite(j.match) ? Math.max(0, Math.min(100, Math.round(j.match))) : null, confirmed: Array.isArray(j.confirmed) ? j.confirmed.filter(s => typeof s === 'string').slice(0, 30) : [], activity: Array.isArray(j.activity) ? j.activity.filter(a => a && typeof a.text === 'string' && typeof a.at === 'string').slice(0, 100).map(a => ({ text: text(a.text, 300), at: text(a.at, 100) })) : [] };
+  return { id: text(j.id, 100), localDraft: j.localDraft === true, location: text(j.location, 160), workMode: text(j.workMode, 160), salary: text(j.salary, 160), email: text(j.email, 254), updated: text(j.updated, 100), files: 0, role: text(j.role, 160), company: text(j.company, 160), description: text(j.description), url: safeUrl(j.url), stage: stages.includes(j.stage) ? j.stage : 'Saved', match: Number.isFinite(j.match) ? Math.max(0, Math.min(100, Math.round(j.match))) : null, confirmed: strings(j.confirmed, 30), jobOnly: strings(j.jobOnly, 30), analysis: sanitizeAnalysis(j.analysis), target: Number.isInteger(j.target) && j.target >= 50 && j.target <= 100 ? j.target : DEFAULT_TARGET, source: jobSources.includes(j.source) ? j.source : j.url ? 'link' : 'manual', activity: Array.isArray(j.activity) ? j.activity.filter(a => a && typeof a.text === 'string' && typeof a.at === 'string').slice(0, 100).map(a => ({ text: text(a.text, 300), at: text(a.at, 100) })) : [] };
 }
 export function sanitizeDocument(d) {
   if (!d || d.sample === true || typeof d.id !== 'string' || !d.id || typeof d.jobId !== 'string' || !documentTypes.includes(d.type)) return null;
@@ -101,11 +106,13 @@ export function hasWorkspaceData(state) {
   return state.jobs.length > 0 || state.onboarded || state.profileSaved || state.servers.length > 0 || state.resume !== null || JSON.stringify(state.preferences) !== JSON.stringify(empty.preferences);
 }
 
+const addedText = { manual: 'Job saved manually', details: 'Job read from its link', ai: 'Job read from its link by AI', paste: 'Job saved from a pasted description', link: 'Job saved with its link' };
 export function addWorkspaceJob(state, input, id, at) {
   if (state.jobs.length >= MAX_JOBS) return { error: 'Your workspace has reached 200 jobs. Export a backup before removing old entries.' };
   const result = validateDraft(input, state.jobs);
   if (result.error) return result;
-  const job = { ...result.data, id, localDraft: true, stage: 'Saved', match: null, files: 0, updated: 'Just now', confirmed: [], activity: [{ text: 'Job saved manually', at }] };
+  const source = jobSources.includes(input.source) ? input.source : 'manual';
+  const job = { ...result.data, id, localDraft: true, stage: 'Saved', match: null, files: 0, updated: 'Just now', confirmed: [], jobOnly: [], analysis: null, target: DEFAULT_TARGET, source, activity: [{ text: addedText[source] || addedText.manual, at }] };
   return { state: { ...state, jobs: [job, ...state.jobs] }, job };
 }
 
@@ -122,6 +129,74 @@ export function saveDocumentVersion(state, id, changes, at) {
     const version = d.version + 1;
     return { ...d, text: content, recipient: text(changes.recipient, 254), subject: text(changes.subject, 300), version, updatedAt: at, versions: [...d.versions.map(v=>({...v,recipient:v.recipient??d.recipient,subject:v.subject??d.subject})), { version, text: content, recipient: text(changes.recipient, 254), subject: text(changes.subject, 300), at }].slice(-20) };
   }) };
+}
+
+// ---- Job analysis and files (D64–D68) ----
+
+const editJob = (state, id, change) => ({ ...state, jobs: state.jobs.map(j => (j.id === id ? change(j) : j)) });
+const logged = (job, text, at) => ({ ...job, updated: 'Just now', activity: [{ text, at }, ...job.activity].slice(0, 100) });
+
+// A new analysis replaces the old one; the match is worked out from the profile as it is now.
+export function setJobAnalysis(state, id, analysis, at) {
+  const clean = sanitizeAnalysis(analysis);
+  if (!clean) return state;
+  const next = refreshMatches(editJob(state, id, j => ({ ...j, analysis: clean })));
+  const job = next.jobs.find(j => j.id === id);
+  return job ? editJob(next, id, j => logged(j, job.match === null ? 'Job analyzed' : `Job analyzed · ${job.match}% match`, at)) : next;
+}
+
+// "I have this" (D67): counts for this job and its files. Undo removes it again.
+export function setKeywordConfirmed(state, id, term, yes) {
+  const key = String(term || '').trim().slice(0, 60);
+  if (!key) return state;
+  return refreshMatches(editJob(state, id, j => ({ ...j, confirmed: yes ? [...new Set([...j.confirmed, key])].slice(0, 30) : j.confirmed.filter(t => t !== key) })));
+}
+// The asked-once question after "I have this": add to the profile's skills, or keep it for this job only.
+export function keepKeywordForJob(state, id, term) {
+  const key = String(term || '').trim().slice(0, 60);
+  return key ? editJob(state, id, j => ({ ...j, jobOnly: [...new Set([...j.jobOnly, key])].slice(0, 30) })) : state;
+}
+export function addProfileSkill(state, term) {
+  const key = String(term || '').trim().slice(0, 100);
+  if (!key || state.profile.skills.some(s => s.toLowerCase() === key.toLowerCase())) return state;
+  return refreshMatches({ ...state, profile: { ...state.profile, skills: [...state.profile.skills, key] } });
+}
+export function setJobTarget(state, id, target) {
+  const value = Math.round(Number(target));
+  return Number.isFinite(value) && value >= 50 && value <= 100 ? editJob(state, id, j => ({ ...j, target: value })) : state;
+}
+// A recruiter address found in the post is used only after the person confirms it (D73).
+export function settleRecruiterEmail(state, id, use, at) {
+  return editJob(state, id, j => {
+    if (!j.analysis?.recruiterEmail) return j;
+    const next = { ...j, analysis: { ...j.analysis, emailHandled: true } };
+    return use ? logged({ ...next, email: j.analysis.recruiterEmail }, 'Recruiter email confirmed', at) : next;
+  });
+}
+
+const kindTypes = { resume: 'ATS resume', letter: 'Cover letter', email: 'Email draft' };
+// Generated texts become new versions of the job's files; earlier versions stay in history (D68, D71).
+export function saveGeneratedDocuments(state, jobId, documents, { at, makeId, regenerated = false }) {
+  const job = state.jobs.find(j => j.id === jobId);
+  if (!job) return { state, ids: {} };
+  let next = state; const ids = {};
+  for (const [kind, type] of Object.entries(kindTypes)) {
+    const doc = documents?.[kind];
+    if (!doc || typeof doc.text !== 'string' || !doc.text.trim()) continue;
+    const existing = next.documents.find(d => d.jobId === jobId && d.type === type);
+    const subject = typeof doc.subject === 'string' ? doc.subject : existing?.subject || '';
+    const recipient = existing?.recipient || job.email || '';
+    if (existing) { next = saveDocumentVersion(next, existing.id, { text: doc.text, recipient, subject }, at); ids[kind] = existing.id; continue; }
+    if (next.documents.length >= MAX_DOCUMENTS) break;
+    const id = makeId();
+    const content = text(doc.text, 60000);
+    next = { ...next, documents: [...next.documents, { id, jobId, type, updatedAt: at, text: content, subject: text(subject, 300), recipient: text(recipient, 254), version: 1, versions: [{ version: 1, text: content, recipient: text(recipient, 254), subject: text(subject, 300), at }] }] };
+    ids[kind] = id;
+  }
+  const kinds = Object.keys(ids);
+  if (!kinds.length) return { state, ids };
+  const what = kinds.length === 3 ? 'Resume, cover letter and email written' : `${kinds.map(k => kindTypes[k]).join(' and ')} ${regenerated ? 'rewritten' : 'written'}`;
+  return { state: editJob(next, jobId, j => logged(j, what, at)), ids };
 }
 
 export function safeServerUrl(value) {

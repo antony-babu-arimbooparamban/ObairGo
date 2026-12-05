@@ -105,15 +105,49 @@ try {
  await page.getByRole('heading',{name:'Your profile'}).waitFor();
  await page.getByText('Example Studio · 01/2023–Present').waitFor();
  assert.equal(await page.getByRole('button',{name:'Remove CSS'}).count(),1);
+ // Jobs (D63–D72) without an AI provider: a link to this computer is refused, analysis waits for a provider.
+ await page.goto(base+'/jobs',{waitUntil:'networkidle'});
+ await page.getByRole('button',{name:'Add job',exact:true}).click();
+ await page.getByRole('button',{name:'Paste link',exact:true}).click();
+ await page.getByLabel('Job post URL').fill('http://localhost/api/health');await page.getByRole('button',{name:'Read job',exact:true}).click();
+ await page.getByRole('alert').getByText('only opens public job pages').waitFor();
+ await page.screenshot({path:`${output}/jobs-add-link-desktop.png`});
+ await page.keyboard.press('Escape');
+ assert.equal(await page.getByRole('button',{name:/^Analyze/}).isDisabled(),true);
+ // A saved analysis (as the AI would return it) is checked against the profile in the browser, for free.
+ const jobId=await page.evaluate(async()=>{const {workspace}=await fetch('/api/workspace').then(r=>r.json());const job={...workspace.jobs[0],analysis:{keywords:[{term:'React',aliases:['ReactJS'],importance:'high'},{term:'GraphQL',aliases:[],importance:'medium'},{term:'Kubernetes',aliases:['k8s'],importance:'low'}],experience:{min:3,max:null,text:''},degree:{level:'bachelor',field:'',text:''},recruiterEmail:'hiring@example.example',at:new Date().toISOString(),model:'claude-haiku-5-5',costUsd:0.0008},match:null};const at=new Date().toISOString();const doc={id:'browser-resume',jobId:job.id,type:'ATS resume',text:'Riya Example\nFrontend Engineer\nKochi | riya@example.com\n\nSKILLS\nReact, GraphQL\n\nEXPERIENCE\nFrontend Engineer, Example Studio | 01/2023 – Present | Kochi\n• Built accessible React screens',subject:'',recipient:'',version:1,versions:[{version:1,text:'x',at}],updatedAt:at};const r=await fetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({upsertJobs:[job],upsertDocuments:[doc],documentOrder:['browser-email','browser-resume']})});if(!r.ok)throw new Error('Could not add the analysis');return job.id;});
+ await page.goto(base+`/jobs?job=${jobId}`,{waitUntil:'networkidle'});
+ const keywords=page.locator('.keyword-table');
+ await keywords.getByRole('row',{name:/React/}).getByText('Skills').waitFor();
+ await page.getByText('= 3 ÷ 6 = 50%').waitFor();
+ await page.getByRole('checkbox',{name:'I have GraphQL'}).check();
+ await page.getByText('Add GraphQL to your profile skills too?').waitFor();
+ await page.getByRole('button',{name:'This job only'}).click();
+ await page.getByText('= 5 ÷ 6 = 83%').waitFor();
+ await page.getByText('Found in the job post:').waitFor();await page.getByRole('button',{name:'Use this address'}).click();
+ await page.locator('.recruiter-email').getByText('hiring@example.example').waitFor();
+ await page.locator('.tailored-match').getByText('tailored resume').waitFor();
+ await saved();await page.reload();await page.locator('.match-ring').getByText('83%').waitFor();
+ assert.equal(await page.getByRole('checkbox',{name:'I have GraphQL'}).isChecked(),true);
+ await page.screenshot({path:`${output}/jobs-analyzed-desktop.png`,fullPage:true});
+ // D72: the resume downloads as a PDF made on this computer, named after the person, role and company.
+ await page.locator('.document-resume summary').click();
+ const [download]=await Promise.all([page.waitForEvent('download'),page.locator('.document-resume').getByRole('button',{name:'Download PDF'}).click()]);
+ assert.equal(download.suggestedFilename(),'Riya Example – Browser test engineer – Example Studio.pdf');
+ const head=await page.evaluate(async()=>{const r=await fetch('/api/documents/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Riya Example\n\nSUMMARY\nHi',format:'docx'})});return [r.status,r.headers.get('content-type')];});
+ assert.deepEqual(head,[200,'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
+ await page.goto(base+'/documents/browser-resume',{waitUntil:'networkidle'});
+ await page.locator('.resume-paper .paper-entry').getByText('01/2023 – Present · Kochi').waitFor();
+ await page.getByText(/This resume matches \d+% of the job’s keywords/).waitFor();
  await page.goto(base+'/appearance',{waitUntil:'networkidle'});await page.getByRole('radio',{name:/Dark/}).check();await page.getByRole('button',{name:'Save appearance'}).click();await saved();
  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
  await page.setViewportSize({width:390,height:844});
- for(const route of ['/','/dashboard','/jobs','/applications','/connectors','/profile','/appearance','/onboarding','/onboarding/upload','/documents/browser-email']){
+ for(const route of ['/','/dashboard','/jobs','/applications','/connectors','/profile','/appearance','/onboarding','/onboarding/upload','/documents/browser-email','/documents/browser-resume']){
   await page.goto(base+route,{waitUntil:'networkidle'});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`Mobile overflow at ${route}`);
   await page.screenshot({path:`${output}/${route.replaceAll('/','-')||'home'}-mobile.png`,fullPage:true});
  }
  await page.goto(base+'/dashboard');await page.getByRole('button',{name:'Menu',exact:true}).click();
  await page.getByRole('dialog',{name:'Your workspace'}).waitFor();await page.keyboard.press('Escape');assert.equal(await page.getByRole('dialog').count(),0);
- assert.deepEqual(errors,[]);console.log('Migration, MongoDB persistence, connectors, resume upload, profile editing, document editing, themes, original assets and mobile checks passed.');
+ assert.deepEqual(errors,[]);console.log('Migration, MongoDB persistence, connectors, resume upload, profile editing, job analysis, PDF export, document editing, themes, original assets and mobile checks passed.');
 }finally{await context.close();await browser.close();await cleanUp();}

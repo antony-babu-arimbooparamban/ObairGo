@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { DRAFTS_KEY } from '@/lib/job-drafts';
 import { WORKSPACE_KEY, emptyWorkspace, hasWorkspaceData, hydrateWorkspace, sanitizePreferences, workspaceDiff } from '@/lib/workspace';
 import { api } from '@/lib/api-client';
+import { refreshMatches } from '@/lib/job-match';
 import { DatabaseSetup } from './database-setup';
 
 // Only the theme choice is cached in the browser, so the first paint uses it. Everything else lives in MongoDB (D35).
@@ -46,6 +47,9 @@ export function WorkspaceProvider({ children }) {
       }
       current.current = workspace; saved.current = workspace; setState(workspace);
       setStatus({ db: 'ok', message: '' }); mark('saved');
+      // Stored match percents follow the profile as it is now (a profile changed elsewhere, or older data).
+      const fresh = refreshMatches(workspace);
+      if (fresh !== workspace) update(fresh);
     } catch (err) {
       setStatus({ db: err.status === 503 ? 'unavailable' : 'error', message: err.message });
     }
@@ -73,7 +77,9 @@ export function WorkspaceProvider({ children }) {
   };
 
   function update(updater) {
-    const next = typeof updater === 'function' ? updater(current.current) : updater;
+    let next = typeof updater === 'function' ? updater(current.current) : updater;
+    // Saved job analyses are checked again, for free, whenever the profile changes (D73).
+    if (next.profile !== current.current.profile) next = refreshMatches(next);
     current.current = next; setState(next);
     if (saved.current && next !== saved.current) mark('pending');
     if (!timer.current && !busy.current) timer.current = setTimeout(() => flushRef.current(), 150);
