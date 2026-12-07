@@ -80,7 +80,7 @@ export function ClaudeCard({ compact = false, onStatus }) {
   return <section className="panel claude-card" id="claude" aria-labelledby="claude-card-title">
     <header>
       <span className="claude-tile"><Icon name="jobs-match-imgIconSparkles" size={20} themed={false}/></span>
-      <div><h2 id="claude-card-title">Use ObairGo in Claude</h2><p>No API key needed. Claude does the AI work with your Claude plan; ObairGo keeps your profile, jobs and files on this computer.</p></div>
+      <div><h2 id="claude-card-title">{compact ? 'Set up Claude Desktop' : 'Use ObairGo in Claude'}</h2><p>{compact ? 'Install the extension to work with ObairGo in a Claude chat.' : 'No API key needed. Claude does the AI work with your Claude plan; ObairGo keeps your profile, jobs and files on this computer.'}</p></div>
       <span className={`connection-status ${pill[1]}`}>{pill[0]}</span>
     </header>
     {status?.connected ? <ConnectedState status={status}/> : <>
@@ -90,7 +90,8 @@ export function ClaudeCard({ compact = false, onStatus }) {
         <a className="button button-ghost" href={CLAUDE_DOWNLOAD} target="_blank" rel="noopener noreferrer"><Icon name="claude-imgIconExternal" themed={false}/>Get Claude Desktop</a>
       </div>
       {downloaded && <p className="form-success" role="status">{EXTENSION_FILE} is in your Downloads folder. Open it, then click Install in Claude. This card changes to Connected when Claude starts ObairGo.</p>}
-      <p className="caption muted">Needs the Claude Desktop app on this computer; claude.ai in a browser cannot reach it. What Claude reads through ObairGo becomes part of your Claude chat. Claude asks before ObairGo saves anything, unless you allow it always.</p>
+      {compact ? <details className="connect-details"><summary>Requirements and privacy</summary><p>Use the Claude Desktop app on this computer. Data Claude reads becomes part of your chat. Claude asks before saving changes unless you grant ongoing permission.</p></details> :
+        <p className="caption muted">Needs the Claude Desktop app on this computer; claude.ai in a browser cannot reach it. What Claude reads through ObairGo becomes part of your Claude chat. Claude asks before ObairGo saves anything, unless you allow it always.</p>}
     </>}
     {!compact && <div className="claude-apify">
       <div><strong>Search job boards in Claude</strong><small>Add Apify’s own connector in Claude with your Apify account. Claude saves the jobs you pick into ObairGo.</small></div>

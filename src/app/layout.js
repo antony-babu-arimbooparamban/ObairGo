@@ -1,6 +1,14 @@
+import '@fontsource/poppins/300.css';
+import '@fontsource/poppins/400.css';
+import '@fontsource/poppins/500.css';
+import '@fontsource/poppins/600.css';
+import '@fontsource/poppins/700.css';
 import './globals.css';
 import './pages.css';
 import './typography.css';
+import './public-pages.css';
+import '@/components/skote-workspace.css';
+import './skote-public.css';
 import { WorkspaceProvider } from '@/components/workspace-provider';
 
 export const metadata = {

@@ -1,0 +1,26 @@
+/* Profile in the Skote style (D85): page title, Skote underline tabs, white cards. */
+.profile-studio > form { gap: 24px; }
+.profile-mast { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); }
+.profile-mast h1 { font: var(--type-page-title); text-transform: uppercase; color: var(--heading); letter-spacing: .01em; }
+.profile-mast p { margin-top: 6px; font-size: 13px; color: var(--secondary); }
+.profile-mast nav { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 4px; }
+.profile-mast nav a {
+  display: inline-flex; align-items: center; min-height: 42px; padding: 0 16px;
+  color: #545a6d; font: 500 13px/1.5 var(--font-body); border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.profile-mast nav a:hover, .profile-mast nav a:focus-visible { color: var(--brand); border-bottom-color: var(--brand); }
+.profile-studio .profile-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, .42fr); }
+.profile-studio .profile-form-column, .profile-studio .profile-review { min-width: 0; gap: 24px; }
+.profile-studio .profile-review { position: sticky; top: 24px; }
+.profile-studio [id] { scroll-margin-top: 16px; }
+.profile-studio .profile-fields { gap: 16px; }
+.profile-studio .profile-field { gap: 8px; }
+.profile-studio .save-bar { padding: 16px 0 0; border-top: 1px solid var(--border); font-size: 13px; }
+@media (max-width: 930px) {
+  .profile-studio .profile-layout { grid-template-columns: 1fr; }
+  .profile-studio .profile-review { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .profile-mast nav a { padding: 0 10px; font-size: 12px; }
+  .profile-studio .profile-layout, .profile-studio .profile-review { grid-template-columns: 1fr; }
+}

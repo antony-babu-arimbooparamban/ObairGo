@@ -19,7 +19,7 @@ export function FilesCard({ job, docs, costs, running, state, update, notify }) 
   // No writing model (no API key, or a key that cannot run now): Claude writes them (D80, D84). Claude also needs the profile's facts.
   const inClaude = Boolean(costs) && !all && state.profileSaved;
   const claude = useDoInClaude(job.activity[0]?.at);
-  const inClaudeText = `${claudeWhy(keyCannotRun(costs?.writingReason))} writes them: ObairGo copies a short message for this job and opens Claude. The files appear here when Claude saves them.`;
+  const inClaudeText = `${claudeWhy(keyCannotRun(costs?.writingReason))} writes them: ObairGo copies a short message for this job; you paste it into Claude Desktop. The files appear here when Claude saves them.`;
   const resume = docs.find(d => d.type === 'ATS resume');
   const tailored = resume && job.analysis ? documentMatch(job, resume.text) : null;
   const sorted = [...docs].sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type));

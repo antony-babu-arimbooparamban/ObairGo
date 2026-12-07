@@ -33,7 +33,7 @@ export default function ProfileForm({ onboarding = false }) {
   const [groupsText, setGroupsText] = useState('');
   const typingGroups = useRef(false); const initialized = useRef(false); const fileRef = useRef(null); const formRef = useRef(form);
   formRef.current = form;
-  useUnsavedChanges(changed);
+  const leaveDialog = useUnsavedChanges(changed);
 
   async function settle(action) {
     try { adopt({ resume: (await api('/api/resume/draft', { method: 'POST', body: { action } })).resume }); } catch { /* Offered again next time. */ }
@@ -118,16 +118,20 @@ export default function ProfileForm({ onboarding = false }) {
   const resume = state.resume; const parse = resume?.parse;
   const writing = view?.writing;
 
-  return <main id="main-content" className="workspace-page"><form onSubmit={save}>
-    <PageHeading title={onboarding ? 'Make sure it sounds like you' : 'Your profile'} description={onboarding ? 'Review your details before saving your profile.' : 'The source of truth for every application you create.'}>
-      <LinkButton href="/appearance">Appearance</LinkButton><Button type="submit" variant="primary" disabled={!ready}>{onboarding ? 'Save & open Dashboard' : 'Save profile'}</Button>
-    </PageHeading>
+  return <main id="main-content" className={onboarding ? 'workspace-page' : 'workspace-page profile-studio'}>{leaveDialog}<form onSubmit={save}>
+    {onboarding ? <PageHeading title="Make sure it sounds like you" description="Review your details before saving your profile.">
+      <LinkButton href="/appearance">Appearance</LinkButton><Button type="submit" variant="primary" disabled={!ready}>Save &amp; open Dashboard</Button>
+    </PageHeading> : <header className="profile-mast">
+      <div><h1>Your profile</h1><p>The experience, skills and preferences behind your applications.</p></div>
+      <Button type="submit" variant="primary" disabled={!ready}>Save profile</Button>
+      <nav aria-label="Profile sections"><a href="#profile-details">Personal details</a><a href="#profile-career">Experience</a><a href="#profile-preferences">Preferences</a><a href="#profile-resume">Source resume</a></nav>
+    </header>}
     {reader.busy ? <Notice title="Reading your resume…">Your AI is reading the file. This usually takes less than a minute.</Notice>
       : aiCount > 0 && (!state.profileSaved || fromDraft) ? <Notice title={`${aiCount} AI suggestion${aiCount === 1 ? ' is' : 's are'} ready for review`}>Approve or change the headline, summary and skill groups the AI suggested. Everything else came from your resume.</Notice>
       : parse?.status === 'failed' ? <Notice title="Your resume could not be read" action={<Button type="button" onClick={() => reader.parse()}>Try again</Button>}>{parse.error || reader.error}</Notice>
       : !state.profileSaved && !fromResume ? <Notice title="Add your details">Upload your resume to fill this in automatically, or enter your details by hand. Only your name and email are required.</Notice>
       : <Notice title={state.profileSaved ? 'Your reviewed profile' : 'Check your details'}>Every application starts from this profile, so keep it accurate.</Notice>}
-    <div className="profile-layout"><div className="profile-form-column">
+    <div className="profile-layout"><div className="profile-form-column" id="profile-details">
       <Card title="Personal details" subtitle="Contact and professional identity."><div className="profile-fields">
         {field('name', 'Full name')}{field('email', 'Email')}{field('phone', 'Phone', { inputMode: 'tel' })}{field('location', 'Location')}{field('headline', 'Headline', { full: true })}
       </div></Card>
@@ -149,7 +153,7 @@ export default function ProfileForm({ onboarding = false }) {
           <textarea rows={3} value={groupsText} onFocus={() => { typingGroups.current = true; }} onBlur={() => { typingGroups.current = false; setGroupsText(formatSkillGroups(form.skillGroups)); }} onChange={e => { setGroupsText(e.target.value); edit('skillGroups', parseSkillGroups(e.target.value)); }} placeholder="One group per line, for example Frontend: React, CSS" maxLength={5000}/></label>
       </Card>
 
-      <Card title="Experience" subtitle="Roles and achievements from your resume." action={form.experience.length > 0 && entryBadge('experience') && <SourceBadge source={entryBadge('experience')}/>}>
+      <Card id="profile-career" title="Experience" subtitle="Roles and achievements from your resume." action={form.experience.length > 0 && entryBadge('experience') && <SourceBadge source={entryBadge('experience')}/>}>
         <EntryList kind="experience" entries={form.experience} onChange={v => editEntries('experience', v)} editing={editing} setEditing={setEditing}/>
       </Card>
 
@@ -167,7 +171,7 @@ export default function ProfileForm({ onboarding = false }) {
         <div className="profile-fields">{field('portfolio', 'Portfolio', { inputMode: 'url' })}{field('github', 'GitHub', { inputMode: 'url' })}{field('linkedin', 'LinkedIn', { inputMode: 'url' })}</div>
       </Card>
 
-      <Card title="Job preferences" subtitle="Used for job search and application forms. CTC never appears in a generated resume.">
+      <Card id="profile-preferences" title="Job preferences" subtitle="Used for job search and application forms. CTC never appears in a generated resume.">
         <div className="profile-fields">
           {field('totalExperience', 'Total experience', { placeholder: 'For example, 4 years' })}{field('noticePeriod', 'Notice period', { placeholder: 'For example, 30 days' })}
           {field('currentCtc', 'Current CTC', { placeholder: 'For example, 8 LPA' })}{field('expectedCtc', 'Expected CTC', { placeholder: 'For example, 12 LPA' })}
@@ -178,9 +182,8 @@ export default function ProfileForm({ onboarding = false }) {
     </div>
 
     <aside className="profile-review">
-      <Card title="Your source resume">
-        <Icon name="profile-imgIconFile" size={28} themed={false}/>
-        <strong>{resume?.name || 'No resume yet'}</strong>
+      <Card id="profile-resume" title="Your source resume">
+        <div className="resume-file-label"><Icon name="profile-imgIconFile" size={28} themed={false}/><strong>{resume?.name || 'No resume yet'}</strong></div>
         <p className="muted caption">{resume ? `${resumeMeta(resume)}${parse?.status === 'ready' && parse.model ? ` · read by ${view?.reading?.model === parse.model ? view.reading.name : parse.model}` : parse?.status === 'no-ai' ? ' · not read yet' : ''}` : 'Upload a PDF or DOCX to fill your profile automatically.'}</p>
         <input ref={fileRef} type="file" accept=".pdf,.docx" className="sr-only" aria-label="Choose resume" onChange={e => { reader.read(e.target.files[0]); e.target.value = ''; }}/>
         <Button type="button" onClick={() => fileRef.current.click()} disabled={reader.busy || !ready}>{reader.busy ? 'Reading your resume…' : resume ? 'Replace resume' : 'Upload resume'}</Button>
@@ -188,11 +191,11 @@ export default function ProfileForm({ onboarding = false }) {
         {view && !view.reading && resume?.hasText && !view.draft && parse?.status !== 'ready' && !reader.busy ? <ClaudeReadBox claude={claude} problem={view.readingProblem}/> : parse?.status === 'no-ai' && <LinkButton href="/connectors">Connect AI</LinkButton>}
         <p className="caption muted">A new file shows what changed. Your edits stay unless you choose the new version.</p>
       </Card>
-      <Card title="Know where each field came from">
-        <SourceBadge source="From resume"/><p className="muted">{fromResume} field{fromResume === 1 ? '' : 's'} read from the resume</p>
-        <SourceBadge source="AI suggestion"/><p className="muted">{aiCount} AI suggestion{aiCount === 1 ? '' : 's'} to review</p>
-        <SourceBadge source="Needs you"/><p className="muted">{needsYou} field{needsYou === 1 ? '' : 's'} need{needsYou === 1 ? 's' : ''} your input</p>
-        <p className="muted">AI may improve wording. It must never invent roles, qualifications or results.</p>
+      <Card title="Profile review">
+        <dl className="profile-source-counts">
+          {[['From resume', fromResume], ['AI suggestion', aiCount], ['Needs you', needsYou]].map(([label, count]) => <div key={label}><dt><SourceBadge source={label}/></dt><dd>{count}</dd></div>)}
+        </dl>
+        <p className="caption muted">Check suggested wording against your experience before saving.</p>
         <Button type="button" variant="ai" disabled={!aiCount} onClick={() => document.querySelector('.ai-input, .ai-block')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Review AI suggestions</Button>
       </Card>
       <Card title="Review confirmation">

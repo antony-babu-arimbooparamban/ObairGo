@@ -7,7 +7,7 @@ import { exportWorkspace } from '@/lib/client-files';
 import { api } from '@/lib/api-client';
 import { aiTasks, formatRate, formatUsd, providers } from '@/lib/ai-catalog';
 import { Button, Icon } from '../ui/icon';
-import { Card, LinkButton, Notice, PageHeading } from '../ui/page-parts';
+import { Card, LinkButton, Notice } from '../ui/page-parts';
 import { Dialog } from '../ui/dialog';
 import { ClaudeCard } from './claude-card';
 
@@ -229,19 +229,37 @@ function DatabaseCard() {
 }
 
 export default function Connectors() {
-  const { state, update, notify } = useWorkspace();
+  const { state, ready, update, notify } = useWorkspace();
   const ai = useAi();
   const [adding, setAdding] = useState(false); const [error, setError] = useState(''); const [removing, setRemoving] = useState(null);
   function saveServer(e) { e.preventDefault(); const form = new FormData(e.currentTarget); const name = String(form.get('name') || '').trim(); const url = safeServerUrl(form.get('url')); if (!name || !url) { setError('Use a name and an HTTPS endpoint without credentials, query parameters or a fragment.'); return; } if (state.servers.length >= 20) { setError('A maximum of 20 server definitions can be saved.'); return; } if (state.servers.some(s => s.url === url)) { setError('This endpoint is already saved.'); return; } update(s => ({ ...s, servers: [...s.servers, { id: crypto.randomUUID(), name, url }] })); setAdding(false); setError(''); notify('Server definition saved. No token was stored and no connection was made.'); }
-  return <main id="main-content" className="workspace-page"><PageHeading title="Connectors" description="Connect the tools that power your applications. Your keys stay on this computer."><Button icon="imgIcon5" onClick={() => setAdding(true)}>Add connector</Button></PageHeading>
+  const summary = [
+    { id: 'providers', label: 'Connected providers', value: ai.ai ? `${ai.ai.providers.filter(p => p.connected).length} / ${ai.ai.providers.length}` : '—' },
+    { id: 'usage', label: 'Est. spend this month', value: ai.usage ? formatUsd(ai.usage.costUsd) : '—' },
+    { id: 'servers', label: 'Saved MCP servers', value: ready ? state.servers.length : '—' },
+  ];
+  return <main id="main-content" className="connector-page">
+    <header className="connector-overview">
+      <div className="connector-intro">
+        <div><h1>Connectors</h1>
+        <p>Choose how AI works in your workspace. Connect a provider, manage models and track usage.</p></div>
+        <a href="#claude"><Icon name="claude-imgIconPlug" size={16}/>Manage Claude Desktop <span aria-hidden="true">↓</span></a>
+      </div>
+      <dl className="connector-summary">{summary.map(({ id, label, value }) =>
+        <div key={id}><dt><a href={`#${id}`}>{label}<span aria-hidden="true">↘</span></a></dt><dd>{value}</dd></div>
+      )}</dl>
+    </header>
+    <section id="providers" className="connector-providers" aria-labelledby="providers-heading">
+      <header><h2 id="providers-heading">AI providers</h2><p>Add an API key to run tasks directly in ObairGo. Your provider bills for usage.</p></header>
+      {ai.error && <p className="form-error" role="alert">{ai.error} <button type="button" className="text-button" onClick={ai.refresh}>Retry</button></p>}
+      <ProviderCards ai={ai}/>
+    </section>
     <ClaudeCard/>
-    <header><h2>AI providers</h2><p className="muted">Bring your own API key. API usage is billed by your provider.</p></header>
-    {ai.error && <p className="form-error" role="alert">{ai.error}</p>}
-    <ProviderCards ai={ai}/>
     <TaskModels ai={ai.ai} setAi={ai.setAi}/>
-    <UsageCard usage={ai.usage} setUsage={ai.setUsage}/>
-    <Card title="MCP servers" subtitle="Search job boards through the servers you choose." action={<Button onClick={() => setAdding(true)}>Add MCP server</Button>}><div className="server-list">{state.servers.length ? state.servers.map(server => <article className="server-row" key={server.id}><Icon name="connectors-imgIconServer" size={24} themed={false}/><div><strong>{server.name}</strong><small>{server.url}</small></div><span className="connection-status">Not connected</span><Button onClick={() => notify('Connection testing requires the local MCP integration. No request was made.')}>Test connection</Button><button className="text-button" onClick={() => setRemoving(server)}>Remove</button></article>) : <p className="muted">No MCP servers saved. Add an Apify MCP endpoint or another server to prepare job search.</p>}</div><div className="inline-actions"><LinkButton href="/jobs?add=1">Try a job search</LinkButton><Button onClick={() => notify('Each server requires a secure server-side token store before tool access can be enabled.')}>Manage access</Button></div><p className="caption muted">External search services may have their own pricing. Never expose a token in a job URL.</p></Card>
-    <DatabaseCard/>
+    <div id="usage"><UsageCard usage={ai.usage} setUsage={ai.setUsage}/>{!ai.usage && <p className="caption muted">{ai.error ? 'Usage is unavailable.' : 'Loading usage…'}</p>}</div>
+    <div className="connector-storage"><div id="servers">
+    <Card title="MCP servers" subtitle="Save endpoints for the job search services you use." action={<Button onClick={() => setAdding(true)}>Add MCP server</Button>}><div className="server-list">{state.servers.length ? state.servers.map(server => <article className="server-row" key={server.id}><Icon name="connectors-imgIconServer" size={24} themed={false}/><div><strong>{server.name}</strong><small>{server.url}</small></div><span className="connection-status">Not connected</span><Button onClick={() => notify('Connection testing requires the local MCP integration. No request was made.')}>Test connection</Button><button className="text-button" onClick={() => setRemoving(server)}>Remove</button></article>) : <p className="muted">No MCP servers saved. Add an Apify MCP endpoint or another server to prepare job search.</p>}</div><div className="inline-actions"><LinkButton href="/jobs?add=1">Try a job search</LinkButton><Button onClick={() => notify('Each server requires a secure server-side token store before tool access can be enabled.')}>Manage access</Button></div><p className="caption muted">External search services may have their own pricing. Never expose a token in a job URL.</p></Card>
+    </div><DatabaseCard/></div>
     {adding && <Dialog title="Connect an MCP server" onClose={() => setAdding(false)}><form className="stack-form" onSubmit={saveServer}><label>Server name<input name="name" required maxLength={160} placeholder="My job search server"/></label><label>Server endpoint<input type="url" name="url" required placeholder="https://your-server.example/mcp"/></label><label>Authentication<select disabled><option>Bearer token · secure storage pending</option></select></label><label>Token<input type="password" autoComplete="off" placeholder="Not stored in this preview"/></label><p className="caption muted">Only the name and endpoint are saved. The token is discarded when this dialog closes.</p>{error && <p className="form-error" role="alert">{error}</p>}<Button type="submit" variant="primary">Save server definition</Button></form></Dialog>}
     {removing && <Dialog title="Remove server definition?" onClose={() => setRemoving(null)}><p>{removing.name} will be removed from your workspace. Other jobs and files are unaffected.</p><div className="dialog-actions"><Button variant="danger" onClick={() => { update(s => ({ ...s, servers: s.servers.filter(x => x.id !== removing.id) })); setRemoving(null); }}>Remove server</Button><Button onClick={() => setRemoving(null)}>Keep server</Button></div></Dialog>}
   </main>;

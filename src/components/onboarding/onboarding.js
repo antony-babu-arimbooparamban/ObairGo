@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import './connect.css';
 import { useCallback, useRef, useState } from 'react';
 import { hasValue } from '@/lib/profile';
 import { useRouter } from 'next/navigation';
 import { useWorkspace } from '../workspace-provider';
+import { PublicHeader } from '../ui/public-header';
 import { Brand, Button, Icon } from '../ui/icon';
 import { Card, LinkButton, Notice, SourceBadge } from '../ui/page-parts';
 import { ProviderCards, useAi } from '../settings/connectors';
@@ -51,8 +53,8 @@ function UploadStep() {
 
 // Step 1 (D81, Figma 21:397 and 101:6770): two ways to connect the AI, as tabs. Either one, or neither, leads on.
 const connectTabs = [
-  { id: 'mcp', label: 'MCP connectors', icon: 'claude-imgIconPlug', badge: 'No API key', note: 'Use ObairGo inside Claude Desktop with your Claude plan. Claude does the AI work; ObairGo keeps your data here.' },
-  { id: 'keys', label: 'API keys', icon: 'connectors-imgIconKey', badge: '', note: 'ObairGo runs each AI step itself with your key. You pay OpenAI or Anthropic for what you use; ObairGo shows the cost first.' },
+  { id: 'mcp', label: 'MCP connectors', icon: 'claude-imgIconPlug', detail: 'Use your Claude Desktop plan' },
+  { id: 'keys', label: 'API keys', icon: 'connectors-imgIconKey', detail: 'Use OpenAI or Anthropic' },
 ];
 
 function ConnectTabs({ tab, onChange }) {
@@ -65,9 +67,9 @@ function ConnectTabs({ tab, onChange }) {
     onChange(next.id);
     document.getElementById(`connect-tab-${next.id}`)?.focus();
   };
-  return <div className="setup-tabs" role="tablist" aria-label="How to connect your AI" onKeyDown={keyDown}>
-    {connectTabs.map(t => <button key={t.id} type="button" role="tab" id={`connect-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`connect-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1} className="setup-tab" onClick={() => onChange(t.id)}>
-      <span className="tab-icon" style={{ '--mask': `url(/figma/${t.icon}.svg)` }} aria-hidden="true"/>{t.label}{t.badge && <span className="ai-label">{t.badge}</span>}
+  return <div className="connect-methods" role="tablist" aria-label="How to connect your AI" onKeyDown={keyDown}>
+    {connectTabs.map(t => <button key={t.id} type="button" role="tab" id={`connect-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`connect-panel-${t.id}`} tabIndex={tab === t.id ? 0 : -1} className="connect-method" aria-label={t.label} onClick={() => onChange(t.id)}>
+      <span className="tab-icon" style={{ '--mask': `url(/figma/${t.icon}.svg)` }} aria-hidden="true"/><span className="method-indicator" aria-hidden="true"/><strong>{t.label}</strong><small>{t.detail}</small>
     </button>)}
   </div>;
 }
@@ -83,24 +85,77 @@ function ConnectStep() {
   const status = tab === 'mcp'
     ? claude?.connected ? (claude.running ? 'Claude Desktop is connected' : 'ObairGo is installed in Claude Desktop') : 'Not connected yet · you can connect later'
     : keys ? `${keys} provider${keys === 1 ? '' : 's'} connected` : 'No key yet · you can add one later';
-  return <><div className="setup-connect-layout"><section><span className="overline">Step 1 of 3</span><h1>Connect your AI</h1>
-    <p>ObairGo uses AI to read your resume, match jobs and write your files. Choose how: connect Claude Desktop with the MCP connector, no API key needed, or add your own OpenAI or Anthropic API key. You can change it later in Connectors.</p>
-    <Card title="Which one should I pick?"><p>MCP connectors, if you use Claude Desktop: your Claude plan does the work and you ask in a Claude chat. API keys, if you want one-click buttons in ObairGo: you pay OpenAI or Anthropic for what you use.</p></Card>
-    <Notice title="Your data stays on this computer">Your profile, jobs and files stay in MongoDB on this computer. API keys are encrypted and sent only to the provider you choose.</Notice></section>
-    <div className="setup-connect-panel">
+  return <div className="connect-workbench">
+    <section className="connect-intro">
+      <div className="connect-step-label"><span aria-hidden="true"/>Step 1 of 3</div>
+      <h1>Connect <br/>your <em>AI.</em></h1>
+      <p>Bring your AI into ObairGo to read your resume, match jobs and draft applications.</p>
+      <div className="connect-art" aria-hidden="true">
+        <div className="connect-stack"><i/><i/><i/><div className="connect-chip"><img src="/figma/imgMark.svg" alt=""/></div></div>
+      </div>
+      <div className="connect-privacy"><Icon name="onboarding-connect-imgIconShield" size={20}/><div><strong>Local workspace</strong><p>Your profile, jobs and files are stored on this computer.</p></div></div>
+    </section>
+    <section className="connect-settings" aria-labelledby="connect-method-title">
+      <h2 id="connect-method-title">Choose a connection</h2>
+      <p className="connect-description">You can change your connection later in Connectors.</p>
       <ConnectTabs tab={tab} onChange={setChosen}/>
       {connectTabs.map(t => <div key={t.id} role="tabpanel" id={`connect-panel-${t.id}`} aria-labelledby={`connect-tab-${t.id}`} hidden={tab !== t.id} className="setup-tab-panel">
-        <p className="caption muted">{t.note}</p>
-        {t.id === 'mcp' ? <ClaudeCard compact onStatus={onClaude}/> : <ProviderCards ai={ai}/>}
+        {t.id === 'mcp' ? <ClaudeCard compact onStatus={onClaude}/> : <>
+          <p className="connect-provider-note">Run AI tasks directly in ObairGo. Your provider bills for usage, and ObairGo shows the estimated cost first.</p>
+          {ai.error && <p role="alert" className="form-error">{ai.error}</p>}
+          <ProviderCards ai={ai}/>
+        </>}
       </div>)}
-    </div></div>
-    <footer className="setup-action-bar"><LinkButton href="/onboarding">Back</LinkButton><div className="inline-actions"><span className="caption muted" role="status">{status}</span><LinkButton href="/onboarding/upload" variant="primary">Continue</LinkButton></div></footer></>;
+      <footer className="connect-navigation">
+        <Link href="/onboarding" className="connect-back"><span aria-hidden="true">←</span> Back</Link>
+        <div><span role="status">{status}</span><LinkButton href="/onboarding/upload" variant="primary">Continue <span aria-hidden="true">→</span></LinkButton></div>
+      </footer>
+    </section>
+  </div>;
 }
 
 function SetupHeader({step=0}) {return <header className="setup-header"><Link href="/"><Brand/></Link>{step>0&&<nav aria-label="Setup steps">{[['Connect AI','/onboarding/connect'],['Upload resume','/onboarding/upload'],['Review profile','/onboarding/review']].map(([name,href],i)=><Link key={href} href={href} className={step===i+1?'current':''} aria-current={step===i+1?'step':undefined}><b>{i+1}</b>{name}</Link>)}</nav>}<Link href="/#install">Setup guide</Link></header>;}
 
-export default function Onboarding({step='welcome'}) {
-  const {update,ready}=useWorkspace();const router=useRouter();
-  if(step==='review')return <div className="setup-page"><SetupHeader step={3}/><ProfileForm onboarding/></div>;
-  return <main id="main-content" className="setup-page"><SetupHeader step={step==='connect'?1:step==='upload'?2:0}/>{step==='welcome'?<section className="welcome-content"><div className="welcome-glow"><img src="/figma/welcome-imgGlow1.svg" alt=""/></div><span className="hero-eyebrow"><Icon name="welcome-imgIconSparkles" size={14}/>Welcome to ObairGo</span><h1>Let’s get your <span>first application</span> ready.</h1><p>Three quick steps. Everything starts on this computer.</p><div className="welcome-steps">{[['Connect your AI','Claude Desktop (MCP connector) or an OpenAI or Anthropic API key.','welcome-imgIconKey'],['Upload your resume','PDF or DOCX. Review each field.','welcome-imgIconUpload'],['Review your profile','Check the details and make it sound like you.','welcome-imgIconUser']].map(([title,desc,icon],i)=><Card key={title} title={title}><Icon name={icon} size={24}/><p>{desc}</p><span className="caption muted">Step {i+1}</span></Card>)}</div><LinkButton href="/onboarding/connect" variant="primary">Get started</LinkButton><p className="caption muted">Single-user and local. No account or sign-in.</p><button type="button" className="text-button" disabled={!ready} onClick={()=>{update(s=>({...s,onboarded:true}));router.push('/dashboard');}}>Skip setup for now</button></section>:step==='connect'?<ConnectStep/>:<UploadStep/>}</main>;
+const welcomeSteps = [
+  ['Connect your AI', 'Use Claude Desktop or add an OpenAI or Anthropic API key.', 'welcome-imgIconKey'],
+  ['Upload your resume', 'Start from a PDF or DOCX, or enter your details by hand.', 'welcome-imgIconUpload'],
+  ['Review your profile', 'Check the details and choose what goes into your applications.', 'welcome-imgIconUser'],
+];
+
+function WelcomeStep() {
+  const { update, ready } = useWorkspace();
+  const router = useRouter();
+  function skipSetup() {
+    update(state => ({ ...state, onboarded: true }));
+    router.push('/dashboard');
+  }
+  return <main id="main-content" className="setup-page welcome-page">
+    <PublicHeader welcome/>
+    <div className="welcome-spread">
+      <section className="welcome-cover">
+        <p className="folio-kicker">Workspace setup</p>
+        <h1>Let’s get your <em>first application</em> ready.</h1>
+        <div className="welcome-local"><Icon name="onboarding-connect-imgIconShield" size={22}/><div><strong>Your local workspace</strong><p>Your jobs, profile and files stay on this computer.</p></div></div>
+      </section>
+      <section className="welcome-list">
+        <h2>Set up in three steps</h2>
+        <ol>{welcomeSteps.map(([title, description, icon], i) => <li key={title}>
+          <span className="welcome-step-icon"><Icon name={icon} size={20}/></span>
+          <div><small>Step {i + 1}</small><h3>{title}</h3><p>{description}</p></div>
+        </li>)}</ol>
+        <div className="welcome-actions"><LinkButton href="/onboarding/connect" variant="primary">Get started <span aria-hidden="true">→</span></LinkButton>
+          <button type="button" className="text-button" disabled={!ready} onClick={skipSetup}>Skip setup for now</button>
+        </div>
+      </section>
+    </div>
+  </main>;
+}
+
+export default function Onboarding({ step = 'welcome' }) {
+  if (step === 'welcome') return <WelcomeStep/>;
+  if (step === 'review') return <div className="setup-page"><SetupHeader step={3}/><ProfileForm onboarding/></div>;
+  return <main id="main-content" className={step === 'connect' ? 'setup-page connect-page' : 'setup-page'}>
+    <SetupHeader step={step === 'connect' ? 1 : 2}/>
+    {step === 'connect' ? <ConnectStep/> : <UploadStep/>}
+  </main>;
 }
