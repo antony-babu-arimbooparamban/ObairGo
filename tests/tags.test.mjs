@@ -25,6 +25,13 @@ test('a location becomes a city and a country (D101)', () => {
   assert.deepEqual(parseLocation('Kochi, IN'), { city: 'Kochi', country: 'India' });
   assert.deepEqual(parseLocation('Indianapolis, IN'), { city: 'Indianapolis', country: '' }, 'IN is also Indiana');
   assert.deepEqual(parseLocation('Remote'), { city: '', country: '' });
+  // D108: codes, regions and the person's own country.
+  assert.deepEqual(parseLocation('IN', { home: 'India' }), { city: '', country: 'India' }, 'a lone IN is India for someone in India');
+  assert.deepEqual(parseLocation('IN'), { city: '', country: '' }, 'and stays unclear for anyone else');
+  assert.deepEqual(parseLocation('Indianapolis, IN', { home: 'United States' }), { city: 'Indianapolis', country: '' });
+  assert.deepEqual(parseLocation('IND - Telangana - Hyderabad (Hitec City Raidurg), India'), { city: 'Hyderabad', country: 'India' });
+  assert.deepEqual(parseLocation('Dublin, County Dublin, Ireland'), { city: 'Dublin', country: 'Ireland' });
+  assert.deepEqual(parseLocation('Kerala'), { city: '', country: 'India' }, 'a state alone is not a city');
   assert.equal(canonicalCountry('usa'), 'United States');
   assert.equal(canonicalCountry('Atlantis'), '');
 });
@@ -41,6 +48,27 @@ test('saved jobs get Country and Location once; a removed tag does not come back
   const old = hydrateWorkspace({ version: 2, jobs: [{ id: 'x', role: 'Dev', company: 'Fabrikam', location: 'London, UK', description }], documents: [] });
   const tagged = autoTagAll(old);
   assert.deepEqual(names(tagged, tagged.jobs[0]), ['United Kingdom', 'London']);
+});
+
+test('broken tags are repaired: lost values and codes saved as a Location (D107)', () => {
+  let state = workspaceWith([['Toast', 'Dublin, County Dublin, Ireland'], ['Synapserve', 'IN']]);
+  state = { ...state, profile: { ...state.profile, location: 'Kochi, Kerala, India' } };
+  // Two pages tagged at once: the jobs kept one page's ids, the tag list the other's.
+  state = { ...state, jobs: state.jobs.map(j => (j.company === 'Toast' ? { ...j, tags: ['lost-1', 'lost-2'] } : j)) };
+  // An older version saved the code IN as a Location.
+  state = addTagValue(state, LOCATION, 'IN').state;
+  const code = state.tagGroups.find(g => g.id === LOCATION).values.find(v => v.name === 'IN').id;
+  state = { ...state, jobs: state.jobs.map(j => (j.company === 'Synapserve' ? { ...j, tags: [code] } : j)) };
+  const fixed = autoTagAll(state);
+  const job = company => fixed.jobs.find(j => j.company === company);
+  assert.deepEqual(names(fixed, job('Toast')), ['Ireland', 'Dublin']);
+  assert.deepEqual(names(fixed, job('Synapserve')), ['India']);
+  assert.equal(fixed.tagGroups.find(g => g.id === LOCATION).values.some(v => v.name === 'IN'), false);
+  assert.equal(autoTagAll(fixed), fixed, 'a repaired workspace stays as it is');
+  // Country and Location ids come from the name, so two pages tagging at once agree.
+  const a = addTagValue(emptyWorkspace(), COUNTRY, 'Ireland').value.id;
+  const b = addTagValue(emptyWorkspace(), COUNTRY, 'ireland').value.id;
+  assert.equal(a, b);
 });
 
 test('tag groups and tags: create, rename, recolour, delete (D102, D103)', () => {

@@ -29,7 +29,6 @@
 @media (max-width:640px) { .tag-group-row { grid-template-columns:1fr; gap:6px; } }
 
 /* Tags page */
-.tag-groups { display:grid; gap:16px; }
 .tag-group-card .panel-heading { align-items:center; }
 .tag-group-title { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .tag-group-title h2 { margin:0; }
@@ -41,8 +40,6 @@
 .tag-values { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 14px; }
 .tag-value-button { border:0; padding:0; background:none; cursor:pointer; border-radius:999px; }
 .tag-value-button:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
-.tag-new-group { display:flex; gap:8px; flex-wrap:wrap; align-items:end; }
-.tag-new-group label { display:grid; gap:4px; font-size:13px; }
 
 /* Organisations */
 .org-toolbar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
@@ -93,3 +90,32 @@
 .board-options input[type="checkbox"] { all:revert; width:15px; height:15px; margin:0; accent-color:var(--brand); flex:none; }
 .board-options label { white-space:nowrap; }
 .job-row-tags { margin-top:4px; }
+
+/* D107: a job's tags in its header, on the right. */
+.job-heading-side { display:flex; flex-direction:column; align-items:flex-end; gap:10px; min-width:0; max-width:50%; }
+.job-heading-tags { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px; }
+.job-heading-tags .tag-list { justify-content:flex-end; }
+.anchor-target { scroll-margin-top:24px; }
+@media (max-width: 720px) {
+  .job-heading-side { align-items:flex-start; max-width:none; width:100%; }
+  .job-heading-tags, .job-heading-tags .tag-list { justify-content:flex-start; }
+}
+
+/* D107: Tags page with the groups on the left and the chosen group on the right. */
+.tags-layout { display:grid; grid-template-columns:280px minmax(0,1fr); gap:20px; align-items:start; }
+.tags-sidebar { padding:16px; display:grid; gap:12px; position:sticky; top:16px; }
+.tags-new-group { display:flex; gap:6px; }
+.tags-new-group input { flex:1; min-width:0; min-height:36px; padding:6px 10px; font-size:13px; }
+.tags-sidebar-label { margin:4px 0 0; }
+.tags-group-list { display:grid; gap:2px; }
+.tags-group-link { display:flex; align-items:center; gap:8px; width:100%; padding:9px 12px; border:0; border-radius:var(--radius, 8px); background:transparent; text-align:left; cursor:pointer; color:var(--text); }
+.tags-group-link:hover { background:var(--subtle); }
+.tags-group-link.selected { background:var(--brand-soft); box-shadow:inset 3px 0 0 var(--brand); }
+.tags-group-link .tag-group-name { padding-top:0; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tags-group-count { font-size:12px; color:var(--secondary); min-width:20px; text-align:right; }
+.tags-sidebar-help { margin:0; }
+.tags-detail { min-width:0; }
+@media (max-width: 860px) {
+  .tags-layout { grid-template-columns:1fr; }
+  .tags-sidebar { position:static; }
+}

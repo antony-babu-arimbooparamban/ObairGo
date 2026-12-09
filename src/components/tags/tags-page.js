@@ -5,19 +5,28 @@ import { useWorkspace } from '../workspace-provider';
 import { countries } from '@/lib/countries';
 import { COUNTRY, addTagGroup, addTagValue, deleteTagGroup, deleteTagValue, isBuiltIn, recolorTagGroup, renameTagGroup, renameTagValue, tagColors, tagUsage } from '@/lib/tags';
 import { Button } from '../ui/icon';
-import { Card, Notice, PageHeading } from '../ui/page-parts';
+import { PageHeading } from '../ui/page-parts';
 import { Dialog } from '../ui/dialog';
 import { TagChip } from './tag-parts';
 import './tags.css';
 
-// The Tags page (D103): every tag group and its values, with how many jobs and organisations use each.
-export default function TagsPage() {
+// The Tags page (D103, D107): the groups on the left, the chosen group on the right. ?group= keeps the choice.
+export default function TagsPage({ initialGroup = '' }) {
   const { state, update, notify, ready } = useWorkspace();
+  const [selectedId, setSelectedId] = useState(initialGroup || COUNTRY);
   const [editing, setEditing] = useState(null); // { kind: 'value'|'group', id }
   const [removing, setRemoving] = useState(null);
   const [newGroup, setNewGroup] = useState('');
   const usage = tagUsage(state);
   const groups = state.tagGroups;
+  const selected = groups.find(g => g.id === selectedId) || groups.find(g => g.id === COUNTRY) || groups[0];
+
+  function select(id) {
+    setSelectedId(id);
+    const url = new URL(window.location.href);
+    if (id === COUNTRY) url.searchParams.delete('group'); else url.searchParams.set('group', id);
+    window.history.replaceState(null, '', url);
+  }
 
   // Runs a change that may fail; the message is shown and nothing is saved.
   function run(change, done) {
@@ -27,20 +36,40 @@ export default function TagsPage() {
     done?.(); return true;
   }
 
+  // A new group opens on the right straight away.
+  function createGroup(event) {
+    event.preventDefault();
+    let created = null;
+    run(s => { const r = addTagGroup(s, newGroup, tagColors[(groups.length + 2) % tagColors.length]); if (r.group) created = r.group; return r; },
+      () => { setNewGroup(''); if (created) select(created.id); notify('Tag group added.'); });
+  }
+
   const editingGroup = editing?.kind === 'group' ? groups.find(g => g.id === editing.id) : null;
   const editingValue = editing?.kind === 'value' ? groups.flatMap(g => g.values.map(v => ({ value: v, group: g }))).find(x => x.value.id === editing.id) : null;
 
   return <main id="main-content" className="workspace-page">
     <PageHeading title="Tags" description="Sort jobs and organisations your way. Country and Location fill in from each job’s location; every other group is yours."/>
-    <Notice title={`${groups.length} groups · ${groups.reduce((n, g) => n + g.values.length, 0)} tags`}>Filter by any tag on Jobs, Applications, Organisations and the Dashboard. Claude can read and set them too.</Notice>
-    <Card title="New tag group" subtitle="For example Priority, Source, Referral or Visa.">
-      <form className="tag-new-group" onSubmit={e => { e.preventDefault(); run(s => addTagGroup(s, newGroup, tagColors[(groups.length + 2) % tagColors.length]), () => { setNewGroup(''); notify('Tag group added.'); }); }}>
-        <label>Group name<input value={newGroup} onChange={e => setNewGroup(e.target.value)} placeholder="Priority" maxLength={40} required/></label>
-        <Button type="submit" variant="primary" disabled={!ready || !newGroup.trim()}>Add group</Button>
-      </form>
-    </Card>
-    <div className="tag-groups">{groups.map(group => <GroupCard key={group.id} group={group} usage={usage} run={run} update={update} notify={notify}
-      onEditGroup={() => setEditing({ kind: 'group', id: group.id })} onEditValue={id => setEditing({ kind: 'value', id })} onDelete={() => setRemoving(group)}/>)}</div>
+    <div className="tags-layout">
+      <aside className="panel tags-sidebar" aria-label="Tag groups">
+        <form className="tags-new-group" onSubmit={createGroup}>
+          <label className="sr-only" htmlFor="new-tag-group">New group name</label>
+          <input id="new-tag-group" value={newGroup} onChange={e => setNewGroup(e.target.value)} placeholder="New group, e.g. Priority" maxLength={40}/>
+          <Button type="submit" variant="primary" disabled={!ready || !newGroup.trim()}>Add</Button>
+        </form>
+        <p className="overline tags-sidebar-label">{groups.length} groups · {groups.reduce((n, g) => n + g.values.length, 0)} tags</p>
+        <nav className="tags-group-list">{groups.map(group => {
+          const builtIn = isBuiltIn(group.id);
+          return <button key={group.id} type="button" className={`tags-group-link ${selected?.id === group.id ? 'selected' : ''}`} aria-current={selected?.id === group.id ? 'true' : undefined} onClick={() => select(group.id)}>
+            <span className={`tag-group-name tag-dot-${group.color}`}>{group.name}</span>
+            {builtIn && <small className="muted">auto</small>}
+            <span className="tags-group-count">{group.values.length}</span>
+          </button>;
+        })}</nav>
+        <p className="caption muted tags-sidebar-help">Filter by any tag on Jobs, Applications, Organisations and the Dashboard. Claude can read and set them too.</p>
+      </aside>
+      <div className="tags-detail">{selected && <GroupCard key={selected.id} group={selected} usage={usage} run={run} update={update} notify={notify}
+        onEditGroup={() => setEditing({ kind: 'group', id: selected.id })} onEditValue={id => setEditing({ kind: 'value', id })} onDelete={() => setRemoving(selected)}/>}</div>
+    </div>
 
     {editingGroup && <NameDialog title={`Rename ${editingGroup.name}`} label="Group name" initial={editingGroup.name} max={40} onClose={() => setEditing(null)}
       onSave={name => run(s => renameTagGroup(s, editingGroup.id, name), () => setEditing(null))}/>}
@@ -50,7 +79,7 @@ export default function TagsPage() {
       onDelete={() => { update(s => deleteTagValue(s, editingValue.value.id)); setEditing(null); notify(`${editingValue.value.name} removed from every job and organisation.`); }}/>}
     {removing && <Dialog title={`Delete the ${removing.name} group?`} onClose={() => setRemoving(null)}>
       <p>Its {removing.values.length} tags are removed from every job and organisation. Jobs themselves stay.</p>
-      <div className="dialog-actions"><Button variant="danger" onClick={() => { update(s => deleteTagGroup(s, removing.id)); setRemoving(null); notify('Tag group deleted.'); }}>Delete group</Button><Button onClick={() => setRemoving(null)}>Keep it</Button></div>
+      <div className="dialog-actions"><Button variant="danger" onClick={() => { update(s => deleteTagGroup(s, removing.id)); setRemoving(null); select(COUNTRY); notify('Tag group deleted.'); }}>Delete group</Button><Button onClick={() => setRemoving(null)}>Keep it</Button></div>
     </Dialog>}
   </main>;
 }

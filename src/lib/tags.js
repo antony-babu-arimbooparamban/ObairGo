@@ -1,4 +1,4 @@
-import { canonicalCountry, parseLocation } from './countries.js';
+import { canonicalCountry, notACity, parseLocation } from './countries.js';
 
 // Tags (D101–D103). A tag group holds a list of values; a job (or an organisation) keeps the ids of its values, so a
 // renamed value changes everywhere at once. Country and Location are built-in groups: filled from the job's location
@@ -120,7 +120,10 @@ export function addTagValue(state, groupId, name) {
   const existing = group.values.find(v => sameName(v.name, label));
   if (existing) return { state, value: existing, existed: true };
   if (group.values.length >= MAX_VALUES) return { error: `A group holds up to ${MAX_VALUES} tags.` };
-  const value = { id: newId(), name: label };
+  // Country and Location values get an id made from their name, so two open pages tagging at once agree (D107).
+  const fixed = isBuiltIn(groupId) ? `${groupId}-${label.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`.slice(0, 40) : '';
+  const taken = fixed && (state.tagGroups || []).some(g => g.values.some(v => v.id === fixed));
+  const value = { id: fixed && !taken ? fixed : newId(), name: label };
   return { state: editGroup(state, groupId, g => ({ ...g, values: [...g.values, value] })), value };
 }
 export function renameTagValue(state, valueId, name) {
@@ -168,16 +171,34 @@ export function addTagByName(state, kind, id, groupId, name) {
 export function autoTagPlace(state, jobId) {
   const job = state.jobs.find(j => j.id === jobId);
   if (!job || job.placeTagged) return state;
-  const { city, country } = parseLocation(job.location);
+  const { city, country } = parseLocation(job.location, { home: homeCountry(state) });
   let next = state;
   if (country) { const r = addTagByName(next, 'jobs', jobId, COUNTRY, country); if (!r.error) next = r.state; }
   if (city) { const r = addTagByName(next, 'jobs', jobId, LOCATION, city); if (!r.error) next = r.state; }
   return { ...next, jobs: next.jobs.map(j => (j.id === jobId ? { ...j, placeTagged: true } : j)) };
 }
-// Jobs saved before tags existed get theirs the first time the workspace loads.
+// The person's own country, from the profile's location ("Kochi, Kerala, India" → India).
+export const homeCountry = state => parseLocation(state.profile?.location || '').country;
+
+// Jobs saved before tags existed get theirs the first time the workspace loads. It also repairs (D107):
+// tags whose value no longer exists (two pages tagged at once and one list of values won), and Location
+// values that are really a code or a country ("IN", "IND"). Those jobs are tagged again from their location.
 export function autoTagAll(state) {
+  const groups = state.tagGroups || defaultTagGroups();
+  const wrong = new Set((groups.find(g => g.id === LOCATION)?.values || []).filter(v => notACity(v.name)).map(v => v.id));
+  const known = new Set(groups.flatMap(g => g.values.map(v => v.id)));
   let next = state;
-  for (const job of state.jobs) if (!job.placeTagged) next = autoTagPlace(next, job.id);
+  if (wrong.size) next = { ...next, tagGroups: groups.map(g => (g.id === LOCATION ? { ...g, values: g.values.filter(v => !wrong.has(v.id)) } : g)) };
+  let repaired = false;
+  const jobs = next.jobs.map(job => {
+    const tags = job.tags || [];
+    const broken = tags.some(id => !known.has(id) || wrong.has(id));
+    if (!broken) return job;
+    repaired = true;
+    return { ...job, tags: tags.filter(id => known.has(id) && !wrong.has(id)), placeTagged: false };
+  });
+  if (repaired || wrong.size) next = { ...next, jobs };
+  for (const job of next.jobs) if (!job.placeTagged) next = autoTagPlace(next, job.id);
   return next;
 }
 

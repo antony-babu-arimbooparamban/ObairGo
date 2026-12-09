@@ -49,16 +49,31 @@ export function canonicalCountry(value) {
 
 const notPlaces = /^(remote|hybrid|on-?site|onsite|work from home|wfh|anywhere|worldwide|global|multiple locations?|various|n\/?a|in office|office)$/i;
 
-// "Kochi, Kerala, India" → { city: 'Kochi', country: 'India' }. "Remote" → nothing. Words in brackets count as parts: "Remote (India)" → India.
-export function parseLocation(text) {
+// Three-letter codes ("IND - Telangana - Hyderabad") always name a country.
+const codes3 = { IND: 'India', USA: 'United States', GBR: 'United Kingdom', IRL: 'Ireland', DEU: 'Germany', FRA: 'France', ESP: 'Spain', NLD: 'Netherlands', CAN: 'Canada', AUS: 'Australia', SGP: 'Singapore', ARE: 'United Arab Emirates', NZL: 'New Zealand', PRT: 'Portugal', POL: 'Poland', SWE: 'Sweden', CHE: 'Switzerland', JPN: 'Japan' };
+// Two-letter codes that are also US state codes. One counts as a country only when it is the person's own (D108):
+// for someone in India, "Kochi, IN" is India; for anyone else IN stays Indiana.
+const unclearCodes = { IN: 'India', CA: 'Canada', DE: 'Germany', ID: 'Indonesia', IL: 'Israel', CO: 'Colombia', AR: 'Argentina', PA: 'Panama', MT: 'Malta', GA: 'Gabon', MA: 'Morocco' };
+// States and regions: never a city.
+const regions = new Set(['kerala', 'karnataka', 'tamil nadu', 'maharashtra', 'telangana', 'andhra pradesh', 'gujarat', 'rajasthan', 'uttar pradesh', 'west bengal', 'haryana', 'punjab', 'goa', 'delhi ncr', 'ncr', 'california', 'texas', 'new york state', 'washington state', 'ontario', 'quebec', 'british columbia', 'bavaria', 'catalonia', 'county dublin', 'county cork', 'county galway', 'northern ireland', 'scotland', 'wales', 'england', 'europe', 'emea', 'apac', 'asia']);
+const regionCountry = Object.fromEntries([...regions].map(r => [r, ['california', 'texas', 'new york state', 'washington state'].includes(r) ? 'United States' : ['ontario', 'quebec', 'british columbia'].includes(r) ? 'Canada' : r === 'bavaria' ? 'Germany' : r === 'catalonia' ? 'Spain' : r.startsWith('county') ? 'Ireland' : ['northern ireland', 'scotland', 'wales', 'england'].includes(r) ? 'United Kingdom' : ['europe', 'emea', 'apac', 'asia'].includes(r) ? '' : 'India']));
+const isCode = part => /^[A-Z]{2,3}$/.test(part);
+
+// "Kochi, Kerala, India" → { city: 'Kochi', country: 'India' }. "Remote" → nothing. Words in brackets count as parts:
+// "Remote (India)" → India. `home` is the person's own country, used only for unclear codes like IN.
+export function parseLocation(text, { home = '' } = {}) {
   const parts = String(text || '').replace(/[()]/g, ',').split(/[,|/;·•]|\s[-–]\s/).map(p => p.trim().replace(/\s+/g, ' ')).filter(p => p && !notPlaces.test(p));
+  const homeCountry = canonicalCountry(home);
+  const countryOf = part => canonicalCountry(part) || codes[part] || codes3[part] || (unclearCodes[part] && unclearCodes[part] === homeCountry ? homeCountry : '');
   let country = '';
-  for (let i = parts.length - 1; i >= 0 && !country; i -= 1) { const found = canonicalCountry(parts[i]) || codes[parts[i]]; if (found) { country = found; parts.splice(i, 1); } }
-  // An unmatched two-letter code at the end (a state, or IN/CA/DE) is not the city.
-  if (!country && parts.length > 1 && /^[A-Z]{2}$/.test(parts[parts.length - 1])) parts.pop();
-  const city = (parts[0] || '').slice(0, 60);
+  for (let i = parts.length - 1; i >= 0 && !country; i -= 1) { const found = countryOf(parts[i]); if (found) { country = found; parts.splice(i, 1); } }
+  // Codes left over (a state, or IN for someone outside India) and regions are not the city.
+  const places = parts.filter(p => !isCode(p) && !regions.has(p.toLowerCase()) && !countryOf(p) && !/^county\s/i.test(p));
+  const city = (places.find(p => cityCountry.has(p.toLowerCase())) || places[0] || '').slice(0, 60);
   if (!country && city) country = cityCountry.get(city.toLowerCase()) || '';
-  // A state or region alone ("Kerala") is not a city.
-  const isRegionOnly = city && !parts.slice(1).length && cityCountry.has(city.toLowerCase()) && /^(kerala|karnataka|tamil nadu|maharashtra|telangana|california|texas)$/i.test(city);
-  return { city: isRegionOnly ? '' : city, country };
+  if (!country) country = parts.map(p => regionCountry[p.toLowerCase()]).find(Boolean) || '';
+  return { city, country };
 }
+
+// True when a Location value is really a code, a country or a region, which older versions saved by mistake.
+export const notACity = name => isCode(name) || !!canonicalCountry(name) || regions.has(String(name).toLowerCase());
