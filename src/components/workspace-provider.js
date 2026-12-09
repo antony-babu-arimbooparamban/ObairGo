@@ -6,6 +6,7 @@ import { DRAFTS_KEY } from '@/lib/job-drafts';
 import { WORKSPACE_KEY, emptyWorkspace, hasWorkspaceData, hydrateWorkspace, sanitizePreferences, workspaceDiff } from '@/lib/workspace';
 import { api } from '@/lib/api-client';
 import { refreshMatches } from '@/lib/job-match';
+import { autoTagAll } from '@/lib/tags';
 import { DatabaseSetup } from './database-setup';
 
 // Only the theme choice is cached in the browser, so the first paint uses it. Everything else lives in MongoDB (D35).
@@ -64,7 +65,7 @@ export function WorkspaceProvider({ children }) {
       revision.current = rev || 0; stale.current = false;
       setStatus({ db: 'ok', message: '' }); mark('saved');
       // Stored match percents follow the profile as it is now (a profile changed elsewhere, or older data).
-      const fresh = refreshMatches(workspace);
+      const fresh = autoTagAll(refreshMatches(workspace)); // Older jobs get Country and Location once (D101).
       if (fresh !== workspace) update(fresh);
     } catch (err) {
       setStatus({ db: err.status === 503 ? 'unavailable' : 'error', message: err.message });
@@ -130,7 +131,7 @@ export function WorkspaceProvider({ children }) {
       revision.current = rev || latest.revision; stale.current = false;
       const note = claudeSummary(before, workspace, latest.changedBy === 'claude');
       if (note) notify(note);
-      const fresh = refreshMatches(workspace);
+      const fresh = autoTagAll(refreshMatches(workspace)); // Older jobs get Country and Location once (D101).
       if (fresh !== workspace) update(fresh);
     } catch { /* Checked again on the next round. */ }
     finally { syncing.current = false; }

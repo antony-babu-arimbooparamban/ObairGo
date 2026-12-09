@@ -14,6 +14,8 @@ import { assembleEmail, assembleLetter, assembleResume, resumeFacts } from './ap
 import { blockedStatus, fetchPublicPage, findJobPosting, guessWorkMode, htmlToText, jobFromPosting, looksLikeLoginWall, pageTitle } from './job-fetch.js';
 import { analysisPrompt, analysisRules, documentsPrompt, documentsRules, lengths, tones } from './job-prompts.js';
 import { recordMcpUse } from './mcp-status.js';
+import { jobTagIds, jobsAtCompany, getOrganisation, organisationIdFor } from '../organisations.js';
+import { addTagByName, removeTag, tagIndex, tagLabel, tagUsage } from '../tags.js';
 import { resumeForClaude, saveClaudeReading } from './resume.js';
 import { applySync, loadWorkspace } from './store.js';
 
@@ -25,7 +27,8 @@ const instructions = `ObairGo is the person's own job-application workspace on t
 - Find jobs with list_jobs and get_job. For a job link: read_job_link, then add_job once the person wants it saved.
 - To analyze a job: get_analysis_brief, follow its rules exactly, then save_job_analysis. ObairGo works out the match % itself. Report it with the missing keywords, most important first, and ask which ones the person really has (confirm_keywords).
 - To write a resume, cover letter or email: get_writing_brief, follow its honesty rules and format exactly, then save_documents. Never invent an employer, title, date, degree, number or achievement.
-- To search job boards, use another connector (for example Apify) and save only the jobs the person picks with add_job.`;
+- To search job boards, use another connector (for example Apify) and save only the jobs the person picks with add_job. Keep the location as the post writes it: ObairGo sets the Country and Location tags from it.
+- Tags: list_tags shows the groups and tags; set_job_tags (or add_job's tags) adds or removes them. Jobs at one company are grouped as an organisation; get_job says how many other jobs the person has there.`;
 
 const PAGE_TEXT_LIMIT = 30_000;
 const read = { readOnlyHint: true, openWorldHint: false };
@@ -56,12 +59,45 @@ function matchView(job, profile, now) {
   };
 }
 
+// "Country: India" labels for a job's own tags and its organisation's.
+function tagLabels(workspace, ids) {
+  const index = tagIndex(workspace.tagGroups);
+  return ids.map(id => index.get(id)).filter(Boolean).map(tagLabel);
+}
+function organisationView(workspace, job) {
+  const org = getOrganisation(workspace, organisationIdFor(workspace, job.company));
+  if (!org) return undefined;
+  const others = org.jobs.filter(j => j.id !== job.id).map(j => ({ id: j.id, role: j.role, stage: j.stage }));
+  return { name: org.name, otherJobsHere: others, tags: tagLabels(workspace, org.tags), notes: org.notes || undefined };
+}
+// { group: 'Priority', value: 'Urgent' } → the group, found by name in any case.
+function findGroup(workspace, name) {
+  const group = workspace.tagGroups.find(g => g.name.toLowerCase() === String(name).trim().toLowerCase());
+  if (!group) throw problem(`ObairGo has no tag group called "${name}". Groups: ${workspace.tagGroups.map(g => g.name).join(', ')}. The person makes new groups on the Tags page.`);
+  return group;
+}
+function applyTags(workspace, jobId, add = [], remove = []) {
+  let next = workspace;
+  for (const { group, value } of remove) {
+    const g = findGroup(next, group);
+    const v = g.values.find(x => x.name.toLowerCase() === value.trim().toLowerCase());
+    if (v) next = removeTag(next, 'jobs', jobId, v.id);
+  }
+  for (const { group, value } of add) {
+    const r = addTagByName(next, 'jobs', jobId, findGroup(next, group).id, value);
+    if (r.error) throw problem(`${group}: ${r.error}`);
+    next = r.state;
+  }
+  return next;
+}
+const tagInput = z.object({ group: z.string().min(1).max(40).describe('The tag group, e.g. Country, Location or one of the person’s own from list_tags.'), value: z.string().min(1).max(60).describe('The tag, e.g. India.') });
+
 function jobView(workspace, job, now, { fileText = false } = {}) {
   const files = filesFor(workspace, job);
   const found = job.analysis?.recruiterEmail;
   return {
     id: job.id, role: job.role, company: job.company, location: job.location, workMode: job.workMode, salary: job.salary,
-    url: job.url, recruiterEmail: job.email, stage: job.stage, description: job.description,
+    url: job.url, recruiterEmail: job.email, stage: job.stage, tags: tagLabels(workspace, job.tags), organisation: organisationView(workspace, job), description: job.description,
     match: matchView(job, workspace.profile, now),
     recruiterEmailInPost: found && !job.analysis.emailHandled && found !== job.email ? `${found} (the person can confirm it on the job page in ObairGo)` : undefined,
     confirmedByPerson: job.confirmed,
@@ -96,13 +132,16 @@ export function createObairgoServer({ getDb, now = () => new Date(), getPage = f
   tool('list_jobs', z.object({
     stage: z.enum(stages).optional().describe('Only jobs in this stage.'),
     search: z.string().max(100).optional().describe('Only jobs whose title or company contains this text.'),
-  }), read, async ({ stage, search }) => {
+    tag: z.string().max(110).optional().describe('Only jobs with this tag, as "Group: Tag" (e.g. "Country: India") or just the tag name.'),
+  }), read, async ({ stage, search, tag }) => {
     const { workspace } = await state();
     const term = (search || '').trim().toLowerCase();
-    const jobs = workspace.jobs.filter(j => (!stage || j.stage === stage) && (!term || `${j.role} ${j.company}`.toLowerCase().includes(term)));
+    const wanted = (tag || '').trim().toLowerCase();
+    const hasTag = j => !wanted || tagLabels(workspace, jobTagIds(workspace, j)).some(l => l.toLowerCase() === wanted || l.toLowerCase().split(': ').slice(1).join(': ') === wanted);
+    const jobs = workspace.jobs.filter(j => (!stage || j.stage === stage) && hasTag(j) && (!term || `${j.role} ${j.company}`.toLowerCase().includes(term)));
     return {
       count: jobs.length,
-      jobs: jobs.map(j => ({ id: j.id, role: j.role, company: j.company, location: j.location || undefined, stage: j.stage, match: j.match, target: j.target, analyzed: Boolean(j.analysis), files: filesFor(workspace, j).map(d => `${d.type} v${d.version}`) })),
+      jobs: jobs.map(j => ({ id: j.id, role: j.role, company: j.company, location: j.location || undefined, tags: tagLabels(workspace, j.tags), stage: j.stage, match: j.match, target: j.target, analyzed: Boolean(j.analysis), files: filesFor(workspace, j).map(d => `${d.type} v${d.version}`) })),
       profileSaved: workspace.profileSaved,
     };
   });
@@ -185,6 +224,7 @@ export function createObairgoServer({ getDb, now = () => new Date(), getPage = f
     salary: z.string().max(160).optional().describe('As the post writes it.'),
     url: z.string().max(2000).optional().describe('The link to the post.'),
     recruiter_email: z.string().max(254).optional().describe('An email the post gives for applying.'),
+    tags: z.array(tagInput).max(10).optional().describe('Extra tags. Country and Location are set from the location by ObairGo.'),
   }), { ...write, idempotentHint: false }, async input => {
     const { db, workspace } = await state();
     let url = '';
@@ -196,8 +236,11 @@ export function createObairgoServer({ getDb, now = () => new Date(), getPage = f
     if (result.error) throw problem(result.error);
     // The web app's form defaults the work mode to Remote; a job from Claude keeps what the post says, or a guess from its text.
     const job = { ...result.job, workMode: input.work_mode || guessWorkMode(input.location || '', input.description.slice(0, 2000)) || '' };
-    await save(db, workspace, { ...result.state, jobs: [job, ...result.state.jobs.slice(1)] });
-    return { saved: true, id: job.id, role: job.role, company: job.company, next: 'To see how well the profile matches, call get_analysis_brief with this id.' };
+    const next = applyTags({ ...result.state, jobs: [job, ...result.state.jobs.slice(1)] }, job.id, input.tags || []);
+    await save(db, workspace, next);
+    const saved = next.jobs.find(j => j.id === job.id);
+    const others = jobsAtCompany(next, job.company).filter(j => j.id !== job.id);
+    return { saved: true, id: job.id, role: job.role, company: job.company, tags: tagLabels(next, saved.tags), otherJobsAtThisCompany: others.length ? others.map(j => `${j.role} (${j.stage})`) : undefined, next: 'To see how well the profile matches, call get_analysis_brief with this id.' };
   });
 
   tool('get_analysis_brief', z.object({ job_id: jobId }), read, async ({ job_id }) => {
@@ -303,6 +346,25 @@ export function createObairgoServer({ getDb, now = () => new Date(), getPage = f
     const next = changeStage(workspace, job_id, stage, now().toISOString());
     await save(db, workspace, next);
     return { saved: true, stage };
+  });
+
+  tool('list_tags', z.object({}), read, async () => {
+    const { workspace } = await state();
+    const usage = tagUsage(workspace);
+    return { groups: workspace.tagGroups.map(g => ({ name: g.name, builtIn: g.id === 'country' || g.id === 'location', onePerJob: g.id === 'country' || g.id === 'location', tags: g.values.map(v => ({ name: v.name, jobs: usage.get(v.id)?.jobs || 0 })) })) };
+  });
+
+  tool('set_job_tags', z.object({
+    job_id: jobId,
+    add: z.array(tagInput).max(20).optional().describe('Tags to add. Country and Location replace the job’s current one.'),
+    remove: z.array(tagInput).max(20).optional(),
+  }), { ...write, idempotentHint: true }, async ({ job_id, add, remove }) => {
+    const { db, workspace } = await state();
+    findJob(workspace, job_id);
+    if (!add?.length && !remove?.length) throw problem('Give tags to add or remove.');
+    const next = applyTags(workspace, job_id, add || [], remove || []);
+    await save(db, workspace, next);
+    return { saved: true, tags: tagLabels(next, next.jobs.find(j => j.id === job_id).tags) };
   });
 
   tool('export_document', z.object({

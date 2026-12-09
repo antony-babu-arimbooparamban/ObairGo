@@ -7,12 +7,18 @@ import { MAX_DRAFTS, validateDraft } from '@/lib/job-drafts';
 import { api } from '@/lib/api-client';
 import { formatEstimate } from '@/lib/ai-catalog';
 import { about } from '../jobs/job-tasks';
+import { ClaudeSearch } from '../jobs/claude-search';
+import { jobsAtCompany, organisationIdFor } from '@/lib/organisations';
+import '../tags/tags.css';
 
 const wordCount = text => (String(text || '').trim() ? String(text).trim().split(/\s+/).length : 0);
 
 // The job form for every way of adding a job: typed in, checked after reading a link, or a pasted description (D63).
-function JobForm({ initial = {}, source, analyzeCost, analyzeProblem, existing, onSave, focus = 'role', emailFound = false }) {
+function JobForm({ initial = {}, source, analyzeCost, analyzeProblem, existing, workspace, onSave, focus = 'role', emailFound = false }) {
   const [error, setError] = useState('');
+  const [company, setCompany] = useState(initial.company || '');
+  // D106: a heads-up when the company already has jobs in the workspace.
+  const already = workspace && company.trim() ? jobsAtCompany(workspace, company) : [];
   function submit(event) {
     event.preventDefault();
     if (existing.filter(job => job.localDraft).length >= MAX_DRAFTS) { setError('You have reached 100 local drafts.'); return; }
@@ -25,7 +31,7 @@ function JobForm({ initial = {}, source, analyzeCost, analyzeProblem, existing, 
   return <form onSubmit={submit}>
     <div className="form-grid">
       <label>Job title *<input name="role" placeholder="Frontend Engineer" required maxLength={160} defaultValue={initial.role} autoFocus={focus === 'role'} /></label>
-      <label>Company *<input name="company" placeholder="Northwind" required maxLength={160} defaultValue={initial.company} /></label>
+      <label>Company *<input name="company" placeholder="Northwind" required maxLength={160} value={company} onChange={e => setCompany(e.target.value)} />{already.length > 0 && <span className="company-warning" role="status">You already have {already.length} job{already.length === 1 ? '' : 's'} at {already[0].company}: {already.slice(0, 3).map(j => `${j.role} (${j.stage})`).join(', ')}{already.length > 3 ? '…' : ''}. <a href={`/organisations/${encodeURIComponent(organisationIdFor(workspace, company))}`} target="_blank" rel="noopener">See organisation</a></span>}</label>
       <label>Location<input name="location" placeholder="Kochi, India" maxLength={160} defaultValue={initial.location} /></label>
       <label>Work mode<select name="workMode" defaultValue={initial.workMode || 'Remote'}><option>Remote</option><option>Hybrid</option><option>On-site</option></select></label>
       <label>Salary range (optional)<input name="salary" placeholder="₹28–36 LPA" maxLength={160} defaultValue={initial.salary} /></label>
@@ -39,7 +45,7 @@ function JobForm({ initial = {}, source, analyzeCost, analyzeProblem, existing, 
   </form>;
 }
 
-export function AddJobDialog({ initialUrl = '', initialMethod = 'manual', existing, costs, onSave, onClose }) {
+export function AddJobDialog({ initialUrl = '', initialMethod = 'manual', existing, workspace, costs, onSave, onClose }) {
   const [method, setMethod] = useState(['link','search','manual'].includes(initialMethod)?initialMethod:'manual');
   const [link, setLink] = useState(initialUrl);
   // idle → reading → review, or paste when the site cannot be read.
@@ -48,7 +54,7 @@ export function AddJobDialog({ initialUrl = '', initialMethod = 'manual', existi
   const [problem, setProblem] = useState('');
   const analyzeCost = costs?.analyze || null;
   const analyzeProblem = costs?.readingProblem || '';
-  const formProps = { existing, onSave, analyzeCost, analyzeProblem };
+  const formProps = { existing, workspace, onSave, analyzeCost, analyzeProblem };
 
   async function readLink(event) {
     event?.preventDefault();
@@ -93,7 +99,7 @@ export function AddJobDialog({ initialUrl = '', initialMethod = 'manual', existi
         <button type="button" className="text-button" onClick={()=>{setPhase('idle');setProblem('');}}>Try another link</button>
       </>}
     </div>}
-    {method==='search'&&<div className="entry-provider-state"><h3>Search connected job boards</h3><p className="muted">Apify search is not connected yet. Set up your connector preferences, or add a job you found manually.</p><div className="inline-actions"><a className="button button-secondary" href="/connectors">Open Connectors</a><Button onClick={()=>setMethod('manual')}>Enter details manually</Button></div></div>}
+    {method==='search'&&<ClaudeSearch profileLocation={workspace?.profile?.location||''}/>}
     {method==='manual'&&<JobForm key="manual" initial={{ url: link }} source="manual" {...formProps}/>}
   </Dialog>;
 }

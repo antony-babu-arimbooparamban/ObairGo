@@ -2,6 +2,8 @@ import { stages } from './dashboard-data.js';
 import { normalizeJobUrl, readDrafts, validateDraft } from './job-drafts.js';
 import { DEFAULT_TARGET, refreshMatches, sanitizeAnalysis } from './job-match.js';
 import { blankProfile, sanitizeProfile } from './profile.js';
+import { autoTagPlace, defaultTagGroups, sanitizeTagGroups, sanitizeTagIds } from './tags.js';
+import { sanitizeOrganisations } from './organisations.js';
 
 export { emptyProfile, sanitizeProfile } from './profile.js';
 
@@ -10,7 +12,7 @@ export const documentTypes = ['ATS resume', 'Cover letter', 'Email draft'];
 
 // A new workspace starts empty (D17). Onboarding runs until the profile is saved or setup is skipped.
 export function emptyWorkspace() {
-  return { version: 2, jobs: [], documents: [], profile: blankProfile(), profileSaved: false, onboarded: false, preferences: { theme: 'light', accent: 'green', motion: 'system' }, servers: [], resume: null };
+  return { version: 2, jobs: [], documents: [], profile: blankProfile(), profileSaved: false, onboarded: false, preferences: { theme: 'light', accent: 'green', motion: 'system' }, servers: [], resume: null, tagGroups: defaultTagGroups(), organisations: [] };
 }
 
 export function formatWhen(at) { const time = Date.parse(at); return Number.isNaN(time) ? at : new Date(time).toLocaleString(); }
@@ -34,7 +36,8 @@ export const MAX_JOBS = 200;
 export const MAX_DOCUMENTS = 200;
 // Settings that live beside jobs, documents and the profile; the server stores them in one record.
 // The resume is not one of them: the server owns it (uploaded file, reading status, draft).
-export const settingKeys = ['onboarded', 'profileSaved', 'preferences', 'servers'];
+// Tag groups and organisation records (D101–D105) are settings too.
+export const settingKeys = ['onboarded', 'profileSaved', 'preferences', 'servers', 'tagGroups', 'organisations'];
 
 // How a job was added: typed in, read from the page's standard job details, read by the AI, pasted (D63), or added by Claude (D77).
 export const jobSources = ['manual', 'details', 'ai', 'paste', 'link', 'claude'];
@@ -46,7 +49,7 @@ const strings = (value, max) => Array.isArray(value) ? [...new Set(value.filter(
 // Each sanitizer keeps only known fields, so secrets or design examples (sample: true) never load or save.
 export function sanitizeJob(j) {
   if (!j || j.sample === true || typeof j.id !== 'string' || !j.id || typeof j.role !== 'string' || typeof j.company !== 'string') return null;
-  return { id: text(j.id, 100), localDraft: j.localDraft === true, location: text(j.location, 160), workMode: text(j.workMode, 160), salary: text(j.salary, 160), email: text(j.email, 254), updated: text(j.updated, 100), files: 0, role: text(j.role, 160), company: text(j.company, 160), description: text(j.description), url: safeUrl(j.url), stage: stages.includes(j.stage) ? j.stage : 'Saved', match: Number.isFinite(j.match) ? Math.max(0, Math.min(100, Math.round(j.match))) : null, confirmed: strings(j.confirmed, 30), jobOnly: strings(j.jobOnly, 30), analysis: sanitizeAnalysis(j.analysis), target: Number.isInteger(j.target) && j.target >= 50 && j.target <= 100 ? j.target : DEFAULT_TARGET, source: jobSources.includes(j.source) ? j.source : j.url ? 'link' : 'manual', activity: Array.isArray(j.activity) ? j.activity.filter(a => a && typeof a.text === 'string' && typeof a.at === 'string').slice(0, 100).map(a => ({ text: text(a.text, 300), at: text(a.at, 100) })) : [] };
+  return { id: text(j.id, 100), localDraft: j.localDraft === true, location: text(j.location, 160), workMode: text(j.workMode, 160), salary: text(j.salary, 160), email: text(j.email, 254), updated: text(j.updated, 100), files: 0, role: text(j.role, 160), company: text(j.company, 160), description: text(j.description), url: safeUrl(j.url), stage: stages.includes(j.stage) ? j.stage : 'Saved', match: Number.isFinite(j.match) ? Math.max(0, Math.min(100, Math.round(j.match))) : null, confirmed: strings(j.confirmed, 30), jobOnly: strings(j.jobOnly, 30), analysis: sanitizeAnalysis(j.analysis), target: Number.isInteger(j.target) && j.target >= 50 && j.target <= 100 ? j.target : DEFAULT_TARGET, source: jobSources.includes(j.source) ? j.source : j.url ? 'link' : 'manual', tags: sanitizeTagIds(j.tags), placeTagged: j.placeTagged === true, activity: Array.isArray(j.activity) ? j.activity.filter(a => a && typeof a.text === 'string' && typeof a.at === 'string').slice(0, 100).map(a => ({ text: text(a.text, 300), at: text(a.at, 100) })) : [] };
 }
 export function sanitizeDocument(d) {
   if (!d || d.sample === true || typeof d.id !== 'string' || !d.id || typeof d.jobId !== 'string' || !documentTypes.includes(d.type)) return null;
@@ -59,6 +62,8 @@ export function sanitizeSetting(key, value) {
   if (key === 'onboarded' || key === 'profileSaved') return value === true;
   if (key === 'preferences') return sanitizePreferences(value);
   if (key === 'servers') return sanitizeServers(value);
+  if (key === 'tagGroups') return sanitizeTagGroups(value);
+  if (key === 'organisations') return sanitizeOrganisations(value);
   return undefined;
 }
 
@@ -76,7 +81,7 @@ export function hydrateWorkspace(raw, legacy = null) {
       const profileSaved = saved.profileSaved === true;
       const profile = profileSaved ? sanitizeProfile(saved.profile) : blankProfile();
       const onboarded = saved.onboarded === true || profileSaved || jobs.length > 0;
-      return { ...seed, jobs, documents, profile, profileSaved, onboarded, preferences: sanitizePreferences(saved.preferences), servers: sanitizeServers(saved.servers), resume: sanitizeResume(saved.resume) };
+      return { ...seed, jobs, documents, profile, profileSaved, onboarded, preferences: sanitizePreferences(saved.preferences), servers: sanitizeServers(saved.servers), resume: sanitizeResume(saved.resume), tagGroups: sanitizeTagGroups(saved.tagGroups), organisations: sanitizeOrganisations(saved.organisations) };
     }
   } catch { /* Corrupt or missing local data starts an empty workspace. */ }
   const drafts = readDrafts(legacy);
@@ -115,8 +120,10 @@ export function addWorkspaceJob(state, input, id, at) {
   const result = validateDraft(input, state.jobs);
   if (result.error) return result;
   const source = jobSources.includes(input.source) ? input.source : 'manual';
-  const job = { ...result.data, id, localDraft: true, stage: 'Saved', match: null, files: 0, updated: 'Just now', confirmed: [], jobOnly: [], analysis: null, target: DEFAULT_TARGET, source, activity: [{ text: addedText[source] || addedText.manual, at }] };
-  return { state: { ...state, jobs: [job, ...state.jobs] }, job };
+  const job = { ...result.data, id, localDraft: true, stage: 'Saved', match: null, files: 0, updated: 'Just now', confirmed: [], jobOnly: [], analysis: null, target: DEFAULT_TARGET, source, tags: [], placeTagged: false, activity: [{ text: addedText[source] || addedText.manual, at }] };
+  // Country and Location tags come from the job's location (D101).
+  const next = autoTagPlace({ ...state, tagGroups: state.tagGroups || defaultTagGroups(), jobs: [job, ...state.jobs] }, id);
+  return { state: next, job: next.jobs[0] };
 }
 
 export function changeStage(state, id, stage, at) {

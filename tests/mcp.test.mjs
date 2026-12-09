@@ -59,7 +59,7 @@ test('Claude sees every tool, marked read-only or not, and the two prompts', asy
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map(x => x.name).sort(), claudeTools.map(x => x.name).sort());
   const readOnly = Object.fromEntries(tools.map(x => [x.name, x.annotations?.readOnlyHint === true]));
-  assert.deepEqual(Object.keys(readOnly).filter(n => readOnly[n]).sort(), ['get_analysis_brief', 'get_job', 'get_profile', 'get_writing_brief', 'list_jobs', 'read_job_link', 'read_resume']);
+  assert.deepEqual(Object.keys(readOnly).filter(n => readOnly[n]).sort(), ['get_analysis_brief', 'get_job', 'get_profile', 'get_writing_brief', 'list_jobs', 'list_tags', 'read_job_link', 'read_resume']);
   const { prompts } = await client.listPrompts();
   assert.deepEqual(prompts.map(p => p.name).sort(), ['analyze_job', 'write_application']);
   const prompt = await client.getPrompt({ name: 'analyze_job', arguments: { job: 'Frontend Engineer at Northwind' } });
@@ -91,6 +91,33 @@ test('a job link is read and saved; contact details and salary never reach Claud
   const missing = await call('get_job', { job_id: 'nope' });
   assert.equal(missing.error, true);
   assert.match(missing.text, /list_jobs/);
+});
+
+test('Claude reads and sets tags; jobs at one company show as one organisation (D101–D106)', async t => {
+  if (!handle) return t.skip('MongoDB is not running');
+  const [first] = (await call('list_jobs')).data.jobs;
+  assert.deepEqual(first.tags, ['Country: India', 'Location: Kochi'], 'Country and Location come from "Kochi, IN"');
+  const second = await call('add_job', { role: 'Platform Engineer', company: 'Northwind Inc.', description, location: 'Remote (India)', tags: [{ group: 'country', value: 'UAE' }] });
+  assert.deepEqual(second.data.tags, ['Country: United Arab Emirates'], 'a Country given by Claude replaces the one from the location');
+  assert.deepEqual(second.data.otherJobsAtThisCompany, ['Frontend Engineer (Saved)']);
+  const unknown = await call('set_job_tags', { job_id: second.data.id, add: [{ group: 'Priority', value: 'High' }] });
+  assert.equal(unknown.error, true);
+  assert.match(unknown.text, /Tags page/);
+  const badCountry = await call('set_job_tags', { job_id: second.data.id, add: [{ group: 'Country', value: 'Atlantis' }] });
+  assert.equal(badCountry.error, true);
+  const tagged = await call('set_job_tags', { job_id: second.data.id, add: [{ group: 'Location', value: 'Dubai' }], remove: [{ group: 'Country', value: 'united arab emirates' }] });
+  assert.deepEqual(tagged.data.tags, ['Location: Dubai']);
+  const byTag = await call('list_jobs', { tag: 'Dubai' });
+  assert.deepEqual(byTag.data.jobs.map(j => j.id), [second.data.id]);
+  const job = await call('get_job', { job_id: first.id });
+  assert.equal(job.data.organisation.name, 'Northwind');
+  assert.deepEqual(job.data.organisation.otherJobsHere.map(j => j.role), ['Platform Engineer']);
+  const tags = await call('list_tags');
+  assert.deepEqual(tags.data.groups.map(g => g.name), ['Country', 'Location']);
+  assert.equal(tags.data.groups[1].tags.find(x => x.name === 'Dubai').jobs, 1);
+  // The rest of the tests expect one job.
+  const { workspace } = await loadWorkspace(handle.db);
+  await applySync(handle.db, workspaceDiff(workspace, { ...workspace, jobs: workspace.jobs.filter(j => j.id !== second.data.id) }));
 });
 
 test('Claude follows ObairGo’s analysis rules; ObairGo works out the match', async t => {

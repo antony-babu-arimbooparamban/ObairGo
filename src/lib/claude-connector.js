@@ -20,6 +20,8 @@ export const claudeTools = [
   { name: 'save_documents', title: 'Save application files', description: 'Saves the resume, cover letter and email for a job as new versions. ObairGo adds the name, contact lines and signature.' },
   { name: 'set_job_stage', title: 'Change a job’s stage', description: 'Moves a job to Saved, Applied, Interview, Offer or Rejected.' },
   { name: 'export_document', title: 'Save a PDF or DOCX', description: 'Saves a resume or cover letter as PDF or DOCX in the Downloads folder.' },
+  { name: 'list_tags', title: 'List tags', description: 'Lists the tag groups (Country, Location and the person’s own) with their tags and how many jobs use each.' },
+  { name: 'set_job_tags', title: 'Tag a job', description: 'Adds or removes tags on a saved job. A new tag name is added to its group; Country takes a country name.' },
 ];
 
 // What the Connectors card says Claude did last.

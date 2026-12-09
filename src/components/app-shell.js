@@ -7,7 +7,7 @@ import { Brand, Icon } from './ui/icon';
 import { Dialog } from './ui/dialog';
 import { useWorkspace } from './workspace-provider';
 
-const navigation = [['Dashboard','imgIcon','/dashboard'],['Jobs','imgIcon1','/jobs'],['Applications','imgIcon2','/applications'],['Connectors','imgIcon3','/connectors']];
+const navigation = [['Dashboard','imgIcon','/dashboard'],['Jobs','imgIcon1','/jobs'],['Organisations','imgIconBuilding','/organisations'],['Applications','imgIcon2','/applications'],['Tags','imgIconTag','/tags'],['Connectors','imgIcon3','/connectors']];
 
 export function AppShell({ children }) {
   const pathname = usePathname();
