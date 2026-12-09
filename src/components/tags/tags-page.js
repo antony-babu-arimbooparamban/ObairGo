@@ -51,11 +51,6 @@ export default function TagsPage({ initialGroup = '' }) {
     <PageHeading title="Tags" description="Sort jobs and organisations your way. Country and Location fill in from each job’s location; every other group is yours."/>
     <div className="tags-layout">
       <aside className="panel tags-sidebar" aria-label="Tag groups">
-        <form className="tags-new-group" onSubmit={createGroup}>
-          <label className="sr-only" htmlFor="new-tag-group">New group name</label>
-          <input id="new-tag-group" value={newGroup} onChange={e => setNewGroup(e.target.value)} placeholder="New group, e.g. Priority" maxLength={40}/>
-          <Button type="submit" variant="primary" disabled={!ready || !newGroup.trim()}>Add</Button>
-        </form>
         <p className="overline tags-sidebar-label">{groups.length} groups · {groups.reduce((n, g) => n + g.values.length, 0)} tags</p>
         <nav className="tags-group-list">{groups.map(group => {
           const builtIn = isBuiltIn(group.id);
@@ -65,6 +60,11 @@ export default function TagsPage({ initialGroup = '' }) {
             <span className="tags-group-count">{group.values.length}</span>
           </button>;
         })}</nav>
+        <form className="tags-new-group" onSubmit={createGroup}>
+          <label className="sr-only" htmlFor="new-tag-group">New group name</label>
+          <input id="new-tag-group" value={newGroup} onChange={e => setNewGroup(e.target.value)} placeholder="New group…" maxLength={40}/>
+          <Button type="submit" variant="primary" disabled={!ready || !newGroup.trim()}>Add</Button>
+        </form>
         <p className="caption muted tags-sidebar-help">Filter by any tag on Jobs, Applications, Organisations and the Dashboard. Claude can read and set them too.</p>
       </aside>
       <div className="tags-detail">{selected && <GroupCard key={selected.id} group={selected} usage={usage} run={run} update={update} notify={notify}
@@ -77,9 +77,9 @@ export default function TagsPage({ initialGroup = '' }) {
       usage={usage.get(editingValue.value.id)}
       onSave={name => run(s => renameTagValue(s, editingValue.value.id, name), () => { setEditing(null); notify('Tag renamed everywhere it is used.'); })}
       onDelete={() => { update(s => deleteTagValue(s, editingValue.value.id)); setEditing(null); notify(`${editingValue.value.name} removed from every job and organisation.`); }}/>}
-    {removing && <Dialog title={`Delete the ${removing.name} group?`} onClose={() => setRemoving(null)}>
+    {removing && <Dialog title={`Delete the ${removing.name} group?`} onClose={() => setRemoving(null)} className="tag-name-dialog">
       <p>Its {removing.values.length} tags are removed from every job and organisation. Jobs themselves stay.</p>
-      <div className="dialog-actions"><Button variant="danger" onClick={() => { update(s => deleteTagGroup(s, removing.id)); setRemoving(null); select(COUNTRY); notify('Tag group deleted.'); }}>Delete group</Button><Button onClick={() => setRemoving(null)}>Keep it</Button></div>
+      <div className="dialog-actions tag-dialog-actions"><span className="tag-dialog-main"><Button onClick={() => setRemoving(null)}>Keep it</Button><Button variant="danger" onClick={() => { update(s => deleteTagGroup(s, removing.id)); setRemoving(null); select(COUNTRY); notify('Tag group deleted.'); }}>Delete group</Button></span></div>
     </Dialog>}
   </main>;
 }
@@ -108,12 +108,12 @@ function GroupCard({ group, usage, run, update, notify, onEditGroup, onEditValue
 
 function NameDialog({ title, label, initial, max, options, usage, onSave, onDelete, onClose }) {
   const [value, setValue] = useState(initial);
-  return <Dialog title={title} onClose={onClose}>
+  return <Dialog title={title} onClose={onClose} className="tag-name-dialog">
     <form onSubmit={e => { e.preventDefault(); onSave(value); }}>
-      <div className="form-grid"><label className="full-width">{label}<input value={value} onChange={e => setValue(e.target.value)} maxLength={max} list={options ? 'name-options' : undefined} required autoFocus/></label></div>
+      <label className="tag-name-field">{label}<input value={value} onChange={e => setValue(e.target.value)} maxLength={max} list={options ? 'name-options' : undefined} required autoFocus/></label>
       {options && <datalist id="name-options">{options.map(o => <option key={o} value={o}/>)}</datalist>}
-      {usage && <p className="caption muted">Used on {usage.jobs} job{usage.jobs === 1 ? '' : 's'}{usage.organisations ? ` and ${usage.organisations} organisation${usage.organisations === 1 ? '' : 's'}` : ''}.</p>}
-      <div className="dialog-actions"><Button type="submit" variant="primary">Save</Button>{onDelete && <Button type="button" variant="danger" onClick={onDelete}>Delete tag</Button>}<Button type="button" onClick={onClose}>Cancel</Button></div>
+      {usage && <p className="caption muted tag-name-usage">Used on {usage.jobs} job{usage.jobs === 1 ? '' : 's'}{usage.organisations ? ` and ${usage.organisations} organisation${usage.organisations === 1 ? '' : 's'}` : ''}.</p>}
+      <div className="dialog-actions tag-dialog-actions">{onDelete && <Button type="button" variant="danger" onClick={onDelete}>Delete tag</Button>}<span className="tag-dialog-main"><Button type="button" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary">Save</Button></span></div>
     </form>
   </Dialog>;
 }

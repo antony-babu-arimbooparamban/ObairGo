@@ -30,7 +30,7 @@ html:not([data-theme=dark]) :is(.app-shell, .setup-page, .public-home) {
   --heading: var(--text);
   --card-shadow: none;
   --radius: 4px;
-  --sidebar-width: 250px;
+  --sidebar-width: 232px;
   --type-page-title: 600 16px/1.2 var(--font-body);
   --type-section-title: 600 15px/1.25 var(--font-body);
   --type-card-title: 600 15px/1.25 var(--font-body);
@@ -119,14 +119,18 @@ body :is(.app-shell, .setup-page, .public-home), body :is(.app-shell, .setup-pag
 .navigation-dialog nav { gap: 2px; margin: 16px -24px; }
 .navigation-dialog .appearance-button { display: flex; min-height: 40px; font-size: 13px; }
 
-@media (min-width: 768px) and (max-width: 1279px) {
-  :is(.app-shell, .setup-page, .public-home) { --sidebar-width: 72px; }
-  :is(.app-shell, .setup-page, .public-home) .sidebar { align-items: stretch; }
-  :is(.app-shell, .setup-page, .public-home) .sidebar .brand-link { justify-content: center; padding: 0; }
-  :is(.app-shell, .setup-page, .public-home) .sidebar .nav-item { justify-content: center; width: 100%; height: 48px; padding: 12px; }
-  :is(.app-shell, .setup-page, .public-home) .sidebar .sidebar-footer { margin-inline: 8px; align-items: center; }
-  :is(.app-shell, .setup-page, .public-home) .sidebar .profile-summary { padding: 4px; }
-}
+/* D109: the sidebar shows names; the collapse button (or a screen under 1024 px) turns it into icons only. */
+.app-shell.sidebar-collapsed { --sidebar-width: 72px; }
+.app-shell.sidebar-collapsed .sidebar { align-items: stretch; }
+.app-shell.sidebar-collapsed .sidebar .brand-link { justify-content: center; padding: 0; }
+.app-shell.sidebar-collapsed .sidebar .nav-item { justify-content: center; width: 100%; height: 48px; padding: 12px; }
+.app-shell.sidebar-collapsed .sidebar .sidebar-footer { margin-inline: 8px; align-items: center; }
+.app-shell.sidebar-collapsed .sidebar .profile-summary { padding: 4px; }
+.app-shell .sidebar .sidebar-toggle { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px; border: 0; border-radius: var(--radius); background: transparent; color: #545a6d; font: 400 13px/1.5 var(--font-body); cursor: pointer; text-align: left; }
+.app-shell .sidebar .sidebar-toggle:hover { background: var(--subtle); color: var(--brand); }
+.app-shell .sidebar .sidebar-toggle .toggle-arrow { display: inline-grid; place-items: center; width: 18px; font-size: 16px; line-height: 1; }
+.app-shell.sidebar-collapsed .sidebar .sidebar-toggle { justify-content: center; }
+.app-shell.sidebar-collapsed .sidebar .sidebar-toggle .toggle-label { display: none; }
 @media (max-width: 767px) {
   :is(.app-shell, .setup-page, .public-home) .mobile-header { padding: 0 16px; height: 60px; background: var(--surface); border-bottom: 1px solid var(--border); box-shadow: 0 .75rem 1.5rem rgba(18, 38, 63, .03); }
   :is(.app-shell, .setup-page, .public-home) .mobile-header .avatar { width: 34px; height: 34px; }

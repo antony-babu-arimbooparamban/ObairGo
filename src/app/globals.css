@@ -280,6 +280,9 @@ strong,b,th {
   text-align:left
 }
 
+.app-shell.sidebar-collapsed { --sidebar-width:80px }
+.sidebar-collapsed :is(.brand-name,.sidebar .overline,.sidebar .nav-item>span:not(.icon-slot),.sidebar .appearance-button>span:not(.icon-slot),.profile-copy) { display:none }
+
 .nav-item.active {
   background:var(--brand-soft-gradient);
   color:var(--brand-strong)
@@ -1197,38 +1200,6 @@ textarea {
 }
 
 @media(min-width:768px) and (max-width:1279px) {
-  :root {
-    --sidebar-width:80px
-  }
-
-  .sidebar {
-    padding:16px;
-    align-items:center
-  }
-
-  .brand-name,.sidebar .overline,.sidebar .nav-item>span:not(.icon-slot),.sidebar .appearance-button>span:not(.icon-slot),.profile-copy {
-    display:none
-  }
-
-  .nav-item {
-    justify-content:center;
-    width:48px;
-    height:48px;
-    padding:12px
-  }
-
-  .sidebar nav {
-    gap:24px
-  }
-
-  .sidebar-footer {
-    align-items:center
-  }
-
-  .appearance-button {
-    justify-content:center
-  }
-
   .dashboard {
     padding:32px;
     gap:24px

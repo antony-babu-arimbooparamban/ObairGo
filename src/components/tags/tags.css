@@ -89,7 +89,6 @@
 .board-options label:has(input:checked) { border-color:var(--brand); background:var(--brand-soft); color:var(--brand-strong); }
 .board-options input[type="checkbox"] { all:revert; width:15px; height:15px; margin:0; accent-color:var(--brand); flex:none; }
 .board-options label { white-space:nowrap; }
-.job-row-tags { margin-top:4px; }
 
 /* D107: a job's tags in its header, on the right. */
 .job-heading-side { display:flex; flex-direction:column; align-items:flex-end; gap:10px; min-width:0; max-width:50%; }
@@ -102,9 +101,9 @@
 }
 
 /* D107: Tags page with the groups on the left and the chosen group on the right. */
-.tags-layout { display:grid; grid-template-columns:280px minmax(0,1fr); gap:20px; align-items:start; }
+.tags-layout { display:grid; grid-template-columns:240px minmax(0,1fr); gap:20px; align-items:start; }
 .tags-sidebar { padding:16px; display:grid; gap:12px; position:sticky; top:16px; }
-.tags-new-group { display:flex; gap:6px; }
+.tags-new-group { display:flex; gap:6px; padding-top:12px; border-top:1px solid var(--border); }
 .tags-new-group input { flex:1; min-width:0; min-height:36px; padding:6px 10px; font-size:13px; }
 .tags-sidebar-label { margin:4px 0 0; }
 .tags-group-list { display:grid; gap:2px; }
@@ -119,3 +118,24 @@
   .tags-layout { grid-template-columns:1fr; }
   .tags-sidebar { position:static; }
 }
+
+/* Rename / delete dialogs on the Tags page: narrow, Save and Cancel together on the right. */
+.dialog.tag-name-dialog { width:min(460px, calc(100vw - 32px)); }
+.tag-name-field { display:flex; flex-direction:column; gap:8px; font-size:13px; }
+.tag-name-usage { margin:10px 0 0; }
+.tag-dialog-actions { margin-top:24px; justify-content:space-between; }
+.tag-dialog-main { display:flex; gap:8px; margin-left:auto; }
+@media (max-width: 640px) { .tag-dialog-main { flex-direction:column-reverse; width:100%; } .tag-dialog-main .button { width:100%; } }
+
+/* D109: a narrower Jobs list with compact rows. */
+.app-shell .jobs-layout { grid-template-columns:300px minmax(0,1fr); }
+@media (max-width:1279px) { .app-shell .jobs-layout { grid-template-columns:270px minmax(0,1fr); } }
+@media (max-width:767px) { .app-shell .jobs-layout { display:block; } }
+.app-shell .history-job { align-items:flex-start; gap:10px; padding:10px; }
+.app-shell .history-job .company-avatar { width:32px; height:32px; flex:none; font-size:13px; }
+.app-shell .history-copy { gap:2px; }
+.app-shell .history-copy strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; line-height:1.4; }
+.history-meta { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:4px; }
+.history-meta .tag-list { display:contents; }
+.history-meta .tag-chip { min-height:20px; padding:0 8px; font-size:11px; }
+.app-shell .history-job .small-score { width:34px; height:34px; font-size:11px; }
