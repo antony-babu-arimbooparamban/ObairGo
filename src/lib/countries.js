@@ -77,3 +77,29 @@ export function parseLocation(text, { home = '' } = {}) {
 
 // True when a Location value is really a code, a country or a region, which older versions saved by mistake.
 export const notACity = name => isCode(name) || !!canonicalCountry(name) || regions.has(String(name).toLowerCase());
+
+// A country's flag (D110): the two-letter region code from the platform's own region names, shown as an emoji flag.
+let flagCodes = null;
+// Retired codes the platform still names (DD East Germany, BU Burma…): they have no flag.
+const retired = new Set(['DD', 'BU', 'YU', 'ZR', 'TP', 'FX', 'CS', 'SU', 'AN', 'NT', 'YD', 'QO', 'EU', 'EZ', 'UN', 'XA', 'XB']);
+function regionCodes() {
+  if (flagCodes) return flagCodes;
+  // Names the platform writes differently, and old codes (BU for Myanmar) it still knows.
+  flagCodes = new Map(Object.entries({ Congo: 'CG', 'Democratic Republic of the Congo': 'CD', Myanmar: 'MM', 'Antigua and Barbuda': 'AG', 'Bosnia and Herzegovina': 'BA', 'Hong Kong': 'HK', 'Ivory Coast': 'CI', Palestine: 'PS', 'Saint Kitts and Nevis': 'KN', 'Saint Lucia': 'LC', 'Saint Vincent and the Grenadines': 'VC', 'Sao Tome and Principe': 'ST', 'Trinidad and Tobago': 'TT' }));
+  try {
+    const names = new Intl.DisplayNames(['en'], { type: 'region' });
+    for (let a = 65; a <= 90; a += 1) for (let b = 65; b <= 90; b += 1) {
+      const code = String.fromCharCode(a, b);
+      let name = '';
+      try { name = names.of(code); } catch { continue; }
+      if (!name || name === code || retired.has(code)) continue;
+      const country = canonicalCountry(name) || canonicalCountry(name.replace(/\s*\(.*\)$/, '')) || canonicalCountry(name.replace(/\s*-\s*.*$/, ''));
+      if (country && !flagCodes.has(country)) flagCodes.set(country, code);
+    }
+  } catch { /* Without Intl region names there are no flags. */ }
+  return flagCodes;
+}
+export function countryFlag(country) {
+  const code = regionCodes().get(canonicalCountry(country));
+  return code ? String.fromCodePoint(...[...code].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) : '';
+}
