@@ -136,7 +136,7 @@
 .history-meta .tag-chip { min-height:20px; padding:0 8px; font-size:11px; }
 .app-shell .history-job .small-score { width:34px; height:34px; font-size:11px; }
 
-/* D110: the group card after the owner's reference: accent bar, icon tile, flag pills, search box, faint globe. */
+/* D110: the group card after the owner's reference: accent bar, icon tile, flag pills, search box. */
 .tag-group-card { position:relative; overflow:hidden; padding:24px 28px 24px 32px; display:grid; gap:20px; border-radius:14px; background:linear-gradient(135deg, var(--surface) 55%, var(--subtle) 100%); }
 .tag-group-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:linear-gradient(180deg, var(--tag), transparent); }
 .tag-card-head { position:relative; display:flex; align-items:flex-start; gap:16px; }
@@ -161,14 +161,7 @@
 .tag-pill-remove:hover { background:var(--danger-soft, #fde8e8); color:var(--danger); }
 .tag-pill :is(button):focus-visible { outline:2px solid var(--tag); outline-offset:1px; }
 .tag-card-add { position:relative; display:flex; gap:10px; align-items:center; }
-.tag-card-search { position:relative; display:flex; align-items:center; width:min(320px, 100%); }
-.tag-card-search svg { position:absolute; left:12px; color:var(--tertiary, var(--secondary)); pointer-events:none; }
-.app-shell .tag-group-card .tag-card-search input[id] { padding-left:38px; min-height:40px; background:var(--surface); }
 .tag-add-plus { font-size:18px; line-height:1; margin-right:6px; }
-.tag-card-globe { position:absolute; right:-30px; bottom:-70px; width:240px; height:240px; color:var(--tag); opacity:.13; pointer-events:none; }
-.tag-card-globe pattern circle { fill:var(--tag); }
-.tag-card-globe .globe-outline, .tag-card-globe .globe-line { fill:none; stroke:var(--tag); stroke-width:1; }
-.tag-card-globe .globe-land { fill:url(#globe-dots); }
 .tags-pick-hint { margin:12px 4px 0; }
 @media (max-width: 900px) { .tag-card-head { flex-wrap:wrap; } .tag-group-card .tag-group-actions { align-items:flex-start; width:100%; } }
 
@@ -191,3 +184,9 @@
 .tag-org-copy strong { color:var(--heading); font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tag-org-copy small { color:var(--secondary); font-size:12px; }
 .tag-org-stages { display:flex; flex-wrap:wrap; gap:4px; margin-top:2px; }
+
+/* The add box: one bordered field with the search icon beside the input, not on top of it. */
+.tag-card-search { display:flex; align-items:center; gap:8px; width:min(340px, 100%); min-height:40px; padding:0 12px; border:1px solid var(--border-strong, #ced4da); border-radius:var(--radius, 6px); background:var(--surface); color:var(--secondary); }
+.tag-card-search:focus-within { border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft); }
+.tag-card-search svg { flex:none; }
+.app-shell .tag-group-card .tag-card-search input[id], .app-shell .tag-group-card .tag-card-search input[id]:focus, .app-shell .tag-group-card .tag-card-search input[id]:focus-visible { flex:1; min-width:0; min-height:38px; padding:0; border:0; background:transparent; box-shadow:none; outline:none; }

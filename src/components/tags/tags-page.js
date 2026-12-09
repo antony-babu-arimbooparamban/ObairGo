@@ -107,22 +107,12 @@ const GroupIcon = ({ id }) => id === COUNTRY || id === LOCATION
   ? <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.6"/></svg>
   : <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-6.6 6.6a1.4 1.4 0 0 1-2 0L3.5 12.2Z"/><circle cx="8.2" cy="8.2" r="1.4"/></svg>;
 
-// A faint dotted globe in the corner of the card.
-const Globe = () => <svg className="tag-card-globe" viewBox="0 0 220 220" aria-hidden="true">
-  <defs><pattern id="globe-dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4"/></pattern>
-    <clipPath id="globe-clip"><circle cx="110" cy="110" r="100"/></clipPath></defs>
-  <circle cx="110" cy="110" r="100" className="globe-outline"/>
-  <g clipPath="url(#globe-clip)"><path className="globe-land" d="M40 70c20-25 55-30 75-15s10 35-10 40-15 25 5 35 15 40-10 45-55-20-60-50 0-35 0-55Zm95-30c25 0 50 15 60 40s-5 30-25 25-30-20-40-30-15-35 5-35Zm20 90c20-5 40 5 40 25s-20 35-40 30-25-50 0-55Z"/></g>
-  <ellipse cx="110" cy="110" rx="45" ry="100" className="globe-line"/><path d="M10 110h200M25 60h170M25 160h170" className="globe-line"/>
-</svg>;
-
 function GroupCard({ group, usage, run, update, selectedTag, onEditGroup, onPickTag, onRemoveTag, onDelete }) {
   const [text, setText] = useState('');
   const builtIn = isBuiltIn(group.id);
   const listId = `values-${group.id}`;
   const used = group.values.filter(v => usage.get(v.id)).length;
   return <section className={`panel tag-group-card tag-${group.color}`}>
-    <Globe/>
     <header className="tag-card-head">
       <span className="tag-card-icon"><GroupIcon id={group.id}/></span>
       <div className="tag-card-copy">
