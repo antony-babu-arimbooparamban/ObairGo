@@ -49,7 +49,7 @@ const strings = (value, max) => Array.isArray(value) ? [...new Set(value.filter(
 // Each sanitizer keeps only known fields, so secrets or design examples (sample: true) never load or save.
 export function sanitizeJob(j) {
   if (!j || j.sample === true || typeof j.id !== 'string' || !j.id || typeof j.role !== 'string' || typeof j.company !== 'string') return null;
-  return { id: text(j.id, 100), localDraft: j.localDraft === true, location: text(j.location, 160), workMode: text(j.workMode, 160), salary: text(j.salary, 160), email: text(j.email, 254), updated: text(j.updated, 100), files: 0, role: text(j.role, 160), company: text(j.company, 160), description: text(j.description), url: safeUrl(j.url), stage: stages.includes(j.stage) ? j.stage : 'Saved', match: Number.isFinite(j.match) ? Math.max(0, Math.min(100, Math.round(j.match))) : null, confirmed: strings(j.confirmed, 30), jobOnly: strings(j.jobOnly, 30), analysis: sanitizeAnalysis(j.analysis), target: Number.isInteger(j.target) && j.target >= 50 && j.target <= 100 ? j.target : DEFAULT_TARGET, source: jobSources.includes(j.source) ? j.source : j.url ? 'link' : 'manual', tags: sanitizeTagIds(j.tags), placeTagged: j.placeTagged === true, activity: Array.isArray(j.activity) ? j.activity.filter(a => a && typeof a.text === 'string' && typeof a.at === 'string').slice(0, 100).map(a => ({ text: text(a.text, 300), at: text(a.at, 100) })) : [] };
+  return { id: text(j.id, 100), localDraft: j.localDraft === true, location: text(j.location, 160), workMode: text(j.workMode, 160), salary: text(j.salary, 160), email: text(j.email, 254), updated: text(j.updated, 100), files: 0, role: text(j.role, 160), company: text(j.company, 160), description: text(j.description), url: safeUrl(j.url), stage: stages.includes(j.stage) ? j.stage : 'Saved', match: Number.isFinite(j.match) ? Math.max(0, Math.min(100, Math.round(j.match))) : null, confirmed: strings(j.confirmed, 30), jobOnly: strings(j.jobOnly, 30), analysis: sanitizeAnalysis(j.analysis), target: Number.isInteger(j.target) && j.target >= 50 && j.target <= 100 ? j.target : DEFAULT_TARGET, source: jobSources.includes(j.source) ? j.source : j.url ? 'link' : 'manual', tags: sanitizeTagIds(j.tags), placeTagged: j.placeTagged === true, isNew: j.isNew === true, activity: Array.isArray(j.activity) ? j.activity.filter(a => a && typeof a.text === 'string' && typeof a.at === 'string').slice(0, 100).map(a => ({ text: text(a.text, 300), at: text(a.at, 100) })) : [] };
 }
 export function sanitizeDocument(d) {
   if (!d || d.sample === true || typeof d.id !== 'string' || !d.id || typeof d.jobId !== 'string' || !documentTypes.includes(d.type)) return null;
@@ -120,11 +120,14 @@ export function addWorkspaceJob(state, input, id, at) {
   const result = validateDraft(input, state.jobs);
   if (result.error) return result;
   const source = jobSources.includes(input.source) ? input.source : 'manual';
-  const job = { ...result.data, id, localDraft: true, stage: 'Saved', match: null, files: 0, updated: 'Just now', confirmed: [], jobOnly: [], analysis: null, target: DEFAULT_TARGET, source, tags: [], placeTagged: false, activity: [{ text: addedText[source] || addedText.manual, at }] };
+  const job = { ...result.data, id, localDraft: true, stage: 'Saved', match: null, files: 0, updated: 'Just now', confirmed: [], jobOnly: [], analysis: null, target: DEFAULT_TARGET, source, tags: [], placeTagged: false, isNew: true, activity: [{ text: addedText[source] || addedText.manual, at }] };
   // Country and Location tags come from the job's location (D101).
   const next = autoTagPlace({ ...state, tagGroups: state.tagGroups || defaultTagGroups(), jobs: [job, ...state.jobs] }, id);
   return { state: next, job: next.jobs[0] };
 }
+
+// A saved job shows a New badge until the person first opens it (D112).
+export function markJobSeen(state, id) { return state.jobs.some(j => j.id === id && j.isNew) ? { ...state, jobs: state.jobs.map(j => j.id === id ? { ...j, isNew: false } : j) } : state; }
 
 export function changeStage(state, id, stage, at) {
   if (!stages.includes(stage)) return state;

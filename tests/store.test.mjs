@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { openTestDb } from './helpers/mongo.mjs';
 import { applySync, importWorkspace, loadWorkspace } from '../src/lib/server/store.js';
-import { addWorkspaceJob, changeStage, emptyWorkspace, removeWorkspaceJob, workspaceDiff } from '../src/lib/workspace.js';
+import { addWorkspaceJob, changeStage, emptyWorkspace, markJobSeen, removeWorkspaceJob, sanitizeJob, workspaceDiff } from '../src/lib/workspace.js';
 
 let handle;
 before(async () => { handle = await openTestDb(); });
@@ -52,4 +52,15 @@ test('browser data moves into an empty database once', async t => {
     const { workspace } = await loadWorkspace(fresh.db);
     assert.deepEqual([workspace.jobs[0].id, workspace.documents[0].id, workspace.preferences.accent, workspace.onboarded], ['local', 'local-email', 'violet', true]);
   } finally { await fresh.close(); }
+});
+
+test('a newly added job is New until it is opened; older jobs are not (D112)', () => {
+  const added = addWorkspaceJob(emptyWorkspace(), input, 'a', at).state;
+  assert.equal(added.jobs[0].isNew, true);
+  const opened = markJobSeen(added, 'a');
+  assert.equal(opened.jobs[0].isNew, false);
+  assert.equal(opened.jobs[0].updated, added.jobs[0].updated);
+  assert.equal(markJobSeen(opened, 'a'), opened);
+  assert.equal(sanitizeJob({ ...added.jobs[0], isNew: undefined }).isNew, false);
+  assert.equal(sanitizeJob(added.jobs[0]).isNew, true);
 });

@@ -14,6 +14,9 @@ export function Button({ children, icon, variant = 'secondary', className = '', 
   return <button className={`button button-${variant} ${className}`} {...props}>{icon && <Icon name={icon} />}{children}</button>;
 }
 
+// Shown on a job until it is first opened (D112).
+export function NewBadge() { return <span className="new-badge">New</span>; }
+
 export function StageBadge({ stage }) {
   const names = { Saved: 'imgDot', Applied: 'imgDot1', Interview: 'imgDot2', Offer: 'imgDot3', Rejected: 'imgDot4' };
   return <span className={`stage-badge stage-${stage.toLowerCase()}`}><Icon name={names[stage]} size={6} />{stage}</span>;
