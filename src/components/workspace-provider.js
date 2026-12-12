@@ -31,7 +31,9 @@ function readBrowserWorkspace() {
 }
 function clearBrowserWorkspace() { try { localStorage.removeItem(WORKSPACE_KEY); localStorage.removeItem(DRAFTS_KEY); } catch { /* Nothing to clear. */ } }
 
-const Context = createContext(null);
+// One Context for the life of the process: in development a hot reload can load this file again, and a second
+// Context would leave pages unable to find the provider ("WorkspaceProvider is required").
+const Context = globalThis.__obairgoWorkspaceContext ??= createContext(null);
 export function WorkspaceProvider({ children }) {
   const [state, setState] = useState(emptyWorkspace);
   const current = useRef(state);
