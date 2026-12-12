@@ -320,7 +320,7 @@ body :is(.app-shell, .setup-page, .public-home), body :is(.app-shell, .setup-pag
 :is(.app-shell, .setup-page, .public-home) .history-job.selected { background: var(--brand-soft); border-color: transparent; box-shadow: inset 3px 0 0 var(--brand); }
 :is(.app-shell, .setup-page, .public-home) .history-copy strong { font: 500 13px/1.4 var(--font-body); color: var(--heading); }
 :is(.app-shell, .setup-page, .public-home) .history-copy small { font-size: 12px; color: var(--secondary); }
-:is(.app-shell, .setup-page, .public-home) .small-score { font: 500 11px/1 var(--font-body); color: var(--brand-strong); }
+:is(.app-shell, .setup-page, .public-home) .small-score { font: 500 11px/1 var(--font-body); color: var(--match-text, var(--brand-strong)); }
 :is(.app-shell, .setup-page, .public-home) .job-detail { gap: 24px; padding: 24px; max-width: 1480px; }
 :is(.app-shell, .setup-page, .public-home) .job-detail-heading { padding-bottom: 20px; border-bottom: 1px solid var(--border); }
 :is(.app-shell, .setup-page, .public-home) .job-detail-heading h2 { font: 600 18px/1.35 var(--font-body); color: var(--heading); }

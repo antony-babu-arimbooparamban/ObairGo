@@ -7,6 +7,14 @@ export const importanceWeights = { high: 3, medium: 2, low: 1 };
 export const importanceLabels = { high: 'High', medium: 'Medium', low: 'Low' };
 export const MAX_KEYWORDS = 25;
 export const DEFAULT_TARGET = 85;
+// Match colour (D113, owner's ranges): red under 60% (don't apply), yellow 60–79% (moderate), green 80%+ (OK),
+// blue when the job has not been analyzed yet.
+export function matchLevel(match) {
+  if (!Number.isFinite(match)) return { level: 'none', label: 'Not analyzed yet' };
+  if (match >= 80) return { level: 'high', label: 'Good match · OK to apply' };
+  if (match >= 60) return { level: 'mid', label: 'Moderate match' };
+  return { level: 'low', label: 'Low match · not worth applying' };
+}
 const degreeRanks = { diploma: 1, bachelor: 2, master: 3, doctorate: 4 };
 export const degreeLabels = { diploma: 'Diploma', bachelor: "Bachelor's degree", master: "Master's degree", doctorate: 'Doctorate' };
 

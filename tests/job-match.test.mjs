@@ -128,3 +128,8 @@ test('the editor format: header lines, capital headings, bullets and entries (D7
   assert.equal(exportFileName({ name: 'Riya Example', middle: 'Frontend Engineer', company: 'North/wind', format: 'pdf' }), 'Riya Example – Frontend Engineer – North wind.pdf');
   assert.deepEqual(exportNames({ type: 'Cover letter', text: 'Riya Example\n\nDear Team,', profileName: 'X', role: 'Frontend Engineer', company: 'Northwind', format: 'docx' }), { fileName: 'Riya Example – Cover letter – Northwind.docx', title: 'Riya Example – Cover letter – Northwind' });
 });
+
+test('match colour: red under 60, yellow 60–79, green 80+, blue when not analyzed (D113)', async () => {
+  const { matchLevel } = await import('../src/lib/job-match.js');
+  assert.deepEqual([null, undefined, 0, 59, 60, 79, 80, 100].map(m => matchLevel(m).level), ['none', 'none', 'low', 'low', 'mid', 'mid', 'high', 'high']);
+});

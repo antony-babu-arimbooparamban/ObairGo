@@ -70,7 +70,7 @@
 .match-card > div:last-child { flex:1; min-width:110px; display:grid; gap:8px; }
 /* The ring fills to the job's score (--score, 0–100%). The mask cuts the centre out, so it works on any surface and theme. */
 .match-ring { position:relative; display:flex; flex-direction:column; justify-content:center; align-items:center; width:112px; height:112px; border-radius:50%; flex:none; }
-.match-ring::before { content:''; position:absolute; inset:0; border-radius:50%; background:conic-gradient(var(--brand) var(--score,0%), var(--brand-soft) 0); -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask:radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
+.match-ring::before { content:''; position:absolute; inset:0; border-radius:50%; background:conic-gradient(var(--match-color, var(--brand)) var(--score,0%), var(--match-soft, var(--brand-soft)) 0); -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask:radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
 .match-ring strong { font-size:26px; font-weight:400; }
 .match-ring small { font-size:12px; color:var(--secondary); }
 .compact-facts { margin:0; display:grid; gap:12px; }
@@ -811,3 +811,11 @@
 .profile-source-counts { width: 100%; margin: 0; }
 .profile-source-counts > div { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .profile-source-counts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Match colours (D113): red <60%, yellow 60–79%, green 80%+, blue = not analyzed. */
+.match-high { --match-color:var(--brand); --match-soft:var(--brand-soft); --match-text:var(--brand-strong); }
+.match-mid { --match-color:#e0a100; --match-soft:#fdf1cf; --match-text:#8a6200; }
+.match-low { --match-color:#dc3545; --match-soft:#fbe1e4; --match-text:#b02a37; }
+.match-none { --match-color:#3b82f6; --match-soft:#dbeafe; --match-text:#1d4ed8; }
+.small-score.match-high, .small-score.match-mid, .small-score.match-low, .small-score.match-none { border-color:var(--match-color); color:var(--match-text); background:var(--match-soft); }
+.match-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--match-color); flex:none; }

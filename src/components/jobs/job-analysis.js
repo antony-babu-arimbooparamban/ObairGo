@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '../ui/icon';
 import { Card, Notice } from '../ui/page-parts';
-import { importanceLabels, importanceWeights } from '@/lib/job-match';
+import { importanceLabels, importanceWeights, matchLevel } from '@/lib/job-match';
 import { addProfileSkill, keepKeywordForJob, setJobTarget, setKeywordConfirmed } from '@/lib/workspace';
 import { about } from './job-tasks';
 import { ClaudeButton, claudeWhy, keyCannotRun, useDoInClaude } from '../claude/do-in-claude';
@@ -22,7 +22,7 @@ export function MatchCard({ job, match, analyzing, costs, onAnalyze, update }) {
   const claude = useDoInClaude(job.analysis?.at);
   const gap = analyzed && match?.percent !== null ? job.target - match.percent : null;
   return <Card title="Resume match" className="match-card">
-    <div className="match-ring" style={{ '--score': `${job.match ?? 0}%` }}><strong>{job.match === null ? '—' : `${job.match}%`}</strong><small>match</small></div>
+    <div className={`match-ring match-${matchLevel(job.match).level}`} title={matchLevel(job.match).label} style={{ '--score': `${job.match ?? 100}%` }}><strong>{job.match === null ? '—' : `${job.match}%`}</strong><small>match</small></div>
     <div>
       <label className="target-field">Target<input type="number" min={50} max={100} step={5} value={job.target} aria-label="Target match for this job" onChange={e => update(s => setJobTarget(s, job.id, e.target.value))} />%</label>
       {analyzing ? <p className="reading-state" role="status"><span className="spinner" aria-hidden="true" />Reading keywords from the job post…</p>
