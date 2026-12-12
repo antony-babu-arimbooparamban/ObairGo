@@ -56,6 +56,8 @@
 .job-detail-heading { display:flex; align-items:center; gap:16px; }
 .job-detail-heading > div:first-of-type { flex:1; min-width:0; }
 .job-detail-heading h2 { font-size:24px; margin-bottom:6px; }
+.job-detail-heading a.job-link { display:block; max-width:100%; margin:2px 0 4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--brand); text-decoration:none; }
+.job-detail-heading a.job-link:hover { text-decoration:underline; }
 .job-heading-actions { display:flex; align-items:center; gap:8px; }
 .company-avatar.large { width:56px; height:56px; font-size:24px; }
 .stage-selector { display:flex; align-items:center; flex-wrap:wrap; gap:16px; padding:10px 12px; border-radius:12px; background:var(--subtle); font-size:13px; }
