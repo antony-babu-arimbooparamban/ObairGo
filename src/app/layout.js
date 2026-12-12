@@ -17,5 +17,6 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="en"><body><WorkspaceProvider>{children}</WorkspaceProvider></body></html>;
+  // Browser extensions (e.g. Google Analytics Opt-out) add attributes to <html> before React loads; ignore those on this one tag only.
+  return <html lang="en" suppressHydrationWarning><body><WorkspaceProvider>{children}</WorkspaceProvider></body></html>;
 }

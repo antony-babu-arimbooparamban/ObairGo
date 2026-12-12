@@ -456,6 +456,7 @@ Full detail: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 | 2026-12-09 | **D110 follow-up:** the add box rebuilt as one bordered field with the icon beside the input (the icon covered the placeholder on the owner's screen). The globe was briefly removed, then put back: the owner wants the card exactly as it was, with only the search icon fixed. Checked on the owner's dev server at 1440 px: globe shown, icon beside the text. |
 | 2026-12-12 | **D111 built:** the job's link shown under the company line on each job page. Checked on the owner's dev server: a LinkedIn job shows `in.linkedin.com/jobs/view/…` in green and links to the post. |
 | 2026-12-12 | **D112 built:** New badge until a job is first opened. New test in `store.test.mjs`; 82 of 85 tests pass (same 3 resume tests). Checked on the check database: badge in the list and heading after adding, gone after choosing another job; with `isNew` set as if from Claude, shown on the Dashboard, and opening it from there saves `isNew: false` while the heading keeps the badge. |
+| 2026-12-12 | **Hydration warning fixed:** the owner's browser has an extension (Google Analytics Opt-out) that adds `data-google-analytics-opt-out` to `<html>` before React loads, which raised a hydration mismatch. `<html>` in `layout.js` now has `suppressHydrationWarning` (it ignores attribute differences on that one tag only; nothing in the app adds analytics). |
 
 ---
 
